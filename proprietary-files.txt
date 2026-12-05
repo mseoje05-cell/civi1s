@@ -199,7 +199,7 @@ vendor/lib64/libdrmfs.so
 vendor/lib64/libdrmtime.so
 vendor/lib64/libminkdescriptor.so
 vendor/lib64/libminksocket.so
-vendor/lib64/liboemcrypto.so
+# [zijin-CN] absent in CN HyperOS dump: vendor/lib64/liboemcrypto.so
 vendor/lib64/libops.so
 vendor/lib64/libqcbor.so
 vendor/lib64/libqisl.so
@@ -301,10 +301,10 @@ vendor/lib64/libllvm-glnext.so
 vendor/lib64/libllvm-qcom.so
 
 # HotwordEnrollment
-product/priv-app/HotwordEnrollmentOKGoogleHEXAGON_WIDEBAND/HotwordEnrollmentOKGoogleHEXAGON_WIDEBAND.apk
-product/priv-app/HotwordEnrollmentXGoogleHEXAGON_WIDEBAND/HotwordEnrollmentXGoogleHEXAGON_WIDEBAND.apk
-system_ext/etc/permissions/com.android.hotwordenrollment.common.util.xml
-system_ext/framework/com.android.hotwordenrollment.common.util.jar
+# [zijin-CN] absent in CN HyperOS dump: product/priv-app/HotwordEnrollmentOKGoogleHEXAGON_WIDEBAND/HotwordEnrollmentOKGoogleHEXAGON_WIDEBAND.apk
+# [zijin-CN] absent in CN HyperOS dump: product/priv-app/HotwordEnrollmentXGoogleHEXAGON_WIDEBAND/HotwordEnrollmentXGoogleHEXAGON_WIDEBAND.apk
+# [zijin-CN] absent in CN HyperOS dump: system_ext/etc/permissions/com.android.hotwordenrollment.common.util.xml
+# [zijin-CN] absent in CN HyperOS dump: system_ext/framework/com.android.hotwordenrollment.common.util.jar
 
 # IMS
 system_ext/lib64/lib-imsvideocodec.so
