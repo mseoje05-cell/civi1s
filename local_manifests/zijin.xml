@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+    <remote name="civi1s" fetch="ssh://git@github.com/mseoje05-cell" />
+    <project path="hardware/xiaomi" name="LineageOS/android_hardware_xiaomi" remote="github" revision="lineage-21" />
+    <project path="device/xiaomi/sm8350-common" name="civi1s" remote="civi1s" revision="refs/heads/device-sm8350-common" />
+    <project path="device/xiaomi/zijin" name="civi1s" remote="civi1s" revision="refs/heads/device-zijin" />
+    <project path="device/xiaomi/zijin-kernel" name="civi1s" remote="civi1s" revision="refs/heads/kernel-zijin" />
+    <project path="vendor/xiaomi/sm8350-common" name="civi1s" remote="civi1s" revision="refs/heads/vendor-sm8350-common" />
+    <project path="vendor/xiaomi/zijin" name="civi1s" remote="civi1s" revision="refs/heads/vendor-zijin" />
+</manifest>
