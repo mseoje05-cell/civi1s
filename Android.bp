@@ -23,16 +23,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/com.qti.settings.sm8350.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.settings.sm8350.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -44,16 +45,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libaidenoiserv2.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libaidenoiserv2.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -65,16 +67,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libbitmlenginev2.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libbitmlenginev2.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -86,16 +89,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcamera_nn_stub.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamera_nn_stub.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -107,16 +111,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcamxexternalformatutils.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamxexternalformatutils.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -128,16 +133,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcamxfacialfeatures.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamxfacialfeatures.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -149,16 +155,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcamxfdalgo.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamxfdalgo.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -170,16 +177,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcamxfdengine.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamxfdengine.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -191,16 +199,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcamxifestriping.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamxifestriping.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -212,16 +221,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcamximageformatutils.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamximageformatutils.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -233,16 +243,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcamxqsatalgo.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamxqsatalgo.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -254,16 +265,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcamxstatscore.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamxstatscore.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -275,16 +287,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcamxswispiqmodule.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamxswispiqmodule.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -296,16 +309,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcamxswprocessalgo.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamxswprocessalgo.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -317,16 +331,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcamxtintlessalgo.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamxtintlessalgo.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -338,16 +353,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcom.xiaomi.debug.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcom.xiaomi.debug.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -359,16 +375,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcom.xiaomi.grallocutils.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcom.xiaomi.grallocutils.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -380,16 +397,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcom.xiaomi.metadatautils.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcom.xiaomi.metadatautils.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -401,16 +419,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libcom.xiaomi.pluginutils.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcom.xiaomi.pluginutils.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -422,16 +441,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libjpege.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libjpege.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -443,16 +463,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libmctfengine_stub.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmctfengine_stub.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -464,16 +485,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libmialgo_ai_vision.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmialgo_ai_vision.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -485,16 +507,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libmialgoengine.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmialgoengine.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -506,16 +529,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libmmcamera_bestats.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmmcamera_bestats.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -527,16 +551,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libmmcamera_cac3.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmmcamera_cac3.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -548,11 +573,11 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libmmcamera_faceproc.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmmcamera_faceproc.so"],
 			shared_libs: [ ],
 		},
@@ -570,16 +595,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libmmcamera_faceproc2.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmmcamera_faceproc2.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -591,16 +617,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libmmcamera_lscv35.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmmcamera_lscv35.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -612,16 +639,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libmmcamera_mfnr.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmmcamera_mfnr.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -633,16 +661,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libmmcamera_mfnr_t4.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmmcamera_mfnr_t4.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -654,16 +683,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libmmcamera_pdpc.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmmcamera_pdpc.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -675,16 +705,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libofflinelog.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libofflinelog.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -696,16 +727,17 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libopencv.so"],
 			shared_libs: [ ],
 		},
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libopencv.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "both",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -717,13 +749,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/hw/audio.primary.lahaina.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
 	relative_install_path: "hw",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -735,12 +768,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/liba2dpoffload.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -752,12 +786,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libacdb-fts.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -769,12 +804,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libacdbloader.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -786,12 +822,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libacdbrtac.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -803,12 +840,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libadiertac.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -820,12 +858,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libadm.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -837,12 +876,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libaudcal.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -854,12 +894,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libaudio_log_utils.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -871,12 +912,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libaudiocloudctrl.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -888,12 +930,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libaudioparsers.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -905,12 +948,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libaudioroute_ext.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -922,12 +966,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libbatterylistener.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -939,12 +984,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libhdmiedid.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -956,12 +1002,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libhdmipassthru.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -973,12 +1020,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libhfp.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -990,12 +1038,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libqtigef.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1007,12 +1056,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libresampler.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1024,12 +1074,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libsndmonitor.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1041,12 +1092,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libssrec.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "32",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1058,7 +1110,7 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm: {
 			srcs: ["proprietary/vendor/lib/libvideoNS.so"],
 			shared_libs: [ ],
 		},
@@ -1076,13 +1128,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/com.qti.actuator.zijin_semco_s5kgw3_dw9800_wide.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1094,13 +1147,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/com.qti.actuator.zijin_sunny_imx616_dw9714v_front.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1112,13 +1166,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/com.qti.eeprom.zijin_ofilm_imx355_gt24p64e_ultra_eeprom.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1130,13 +1185,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/com.qti.eeprom.zijin_semco_s5kgw3_gt24p128e_wide_eeprom.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1148,13 +1204,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/com.qti.eeprom.zijin_sunny_gc02m1_gt24p64e_macro_eeprom.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1166,13 +1223,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/com.qti.eeprom.zijin_sunny_imx616_p24c64f_front_eeprom.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1184,13 +1242,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/com.qti.sensor.zijin_ofilm_imx355_ultra.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1202,13 +1261,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/com.qti.sensor.zijin_semco_s5kgw3_wide.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1220,13 +1280,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/com.qti.sensor.zijin_sunny_gc02m1_macro.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1238,13 +1299,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/com.qti.sensor.zijin_sunny_imx616_front.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1256,13 +1318,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.mi.node.aiasd.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1274,13 +1337,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.mi.node.beautyLens.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1292,13 +1356,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.mi.node.facealign.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1310,13 +1375,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.mi.node.hdr.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1328,13 +1394,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.mi.node.mimovie.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1346,13 +1413,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.mi.node.mipitounpacketraw.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1364,13 +1432,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.mi.node.pureShot.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1382,13 +1451,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.mi.node.realtimebokeh.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1400,13 +1470,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.mi.node.rearvideo.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1418,13 +1489,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.mi.node.skinbeautifier.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1436,13 +1508,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.mi.node.superiq.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1454,13 +1527,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.mi.node.superlowlightraw.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1472,13 +1546,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.camx.chiiqutils.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1490,13 +1565,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.eisv2.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1508,13 +1584,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.eisv3.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1526,13 +1603,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.hvx.addconstant.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1544,13 +1622,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.hvx.binning.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1562,13 +1641,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.customhwnode.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1580,13 +1660,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.depth.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1598,13 +1679,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.dewarp.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1616,13 +1698,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.dummyrtb.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1634,13 +1717,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.dummysat.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1652,13 +1736,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.eisv2.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1670,13 +1755,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.eisv3.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1688,13 +1774,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.fcv.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1706,13 +1793,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.formatconversion.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1724,13 +1812,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.gpu.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1742,13 +1831,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.ldc.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1760,13 +1850,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.memcpy.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1778,13 +1869,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.ml.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1796,13 +1888,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.remosaic.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1814,13 +1907,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.stich.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1832,13 +1926,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.swaidenoiser.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1850,13 +1945,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.swbestats.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1868,13 +1964,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.swcac.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1886,13 +1983,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.swlsc.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1904,13 +2002,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.swmctf.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1922,13 +2021,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.swmfnr.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1940,13 +2040,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.swpdpc.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1958,13 +2059,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.swpreprocess.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1976,13 +2078,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.node.swregistration.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -1994,13 +2097,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.aec.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2012,13 +2116,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.aecwrapper.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2030,13 +2135,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.aecxcore.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2048,13 +2154,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.af.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2066,13 +2173,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.afd.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2084,13 +2192,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.afwrapper.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2102,13 +2211,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.asd.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2120,13 +2230,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.awb.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2138,13 +2249,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.awbwrapper.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2156,13 +2268,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.cnndriver.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2174,13 +2287,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.haf.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2192,13 +2306,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.hafoverride.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2210,13 +2325,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.pdlib.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2228,13 +2344,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.pdlibsony.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2246,13 +2363,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.pdlibwrapper.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2264,13 +2382,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qti.stats.tracker.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2282,13 +2401,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qtistatic.stats.aec.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2300,13 +2420,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qtistatic.stats.af.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2318,13 +2439,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qtistatic.stats.awb.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2336,13 +2458,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.qtistatic.stats.pdlib.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2354,13 +2477,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.xiaomi.node.ica.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2372,13 +2496,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.xiaomi.node.mibokeh.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2390,13 +2515,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.xiaomi.node.mifilter.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2408,13 +2534,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.xiaomi.node.misegment.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2426,13 +2553,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.xiaomi.node.smooth_transition.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2444,13 +2572,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/com.xiaomi.node.tracker.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2462,13 +2591,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/components/libdepthmapwrapper_secure.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/components",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2480,13 +2610,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.qcom.plugin.gpu.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2498,13 +2629,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.qcom.plugin.offlinepostproc.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2516,13 +2648,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.xiaomi.plugin.capbokeh.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2534,13 +2667,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.xiaomi.plugin.depurple.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2552,13 +2686,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.xiaomi.plugin.hdr.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2570,13 +2705,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.xiaomi.plugin.ldc.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2588,13 +2724,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.xiaomi.plugin.memcpy.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2606,13 +2743,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.xiaomi.plugin.miaiie.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2624,13 +2762,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.xiaomi.plugin.mibokeh.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2642,13 +2781,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.xiaomi.plugin.misegment.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2660,13 +2800,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.xiaomi.plugin.pureview.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2678,13 +2819,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.xiaomi.plugin.rearsupernight.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2696,13 +2838,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.xiaomi.plugin.sigframe.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2714,13 +2857,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.xiaomi.plugin.skinbeautifier.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2732,13 +2876,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.xiaomi.plugin.sr.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2750,13 +2895,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/camera/plugins/com.xiaomi.plugin.supernight.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "camera/plugins",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2768,12 +2914,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.chiusecaseselector.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2785,12 +2932,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.anchorsync.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2802,12 +2950,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.demux.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2819,12 +2968,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.derivedoffline.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2836,12 +2986,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.frameselect.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2853,12 +3004,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.fusion.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2870,12 +3022,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.generic.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2887,12 +3040,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.gs.kodiak.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2904,12 +3058,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.gs.sm8350.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2921,12 +3076,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.hdr.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2938,12 +3094,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.mcreprocrt.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2955,12 +3112,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.memcpy.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2972,12 +3130,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.mfsr.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -2989,12 +3148,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.ml.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3006,12 +3166,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.mux.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3023,12 +3184,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.parallelVTCam.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3040,12 +3202,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.pureShot.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3057,12 +3220,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.pureShotPre.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3074,12 +3238,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.qcfa.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3091,12 +3256,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.qllimagedump.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3108,12 +3274,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.rawhdr.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3125,12 +3292,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.rawsuperiq.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3142,12 +3310,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.rawsupernight.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3159,12 +3328,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.realtimeserializer.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3176,12 +3346,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.rt.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3193,12 +3364,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.rtmcx.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3210,12 +3382,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.serializer.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3227,12 +3400,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.statsregeneration.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3244,12 +3418,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.stub.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3261,12 +3436,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.feature2.swmf.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3278,12 +3454,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.settings.kamorta.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3295,12 +3472,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.settings.kodiak.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3312,12 +3490,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.settings.mannar.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3329,12 +3508,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.settings.sdm865.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3346,12 +3526,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qti.stats.common.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3363,12 +3544,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qualcomm.mcx.distortionmapper.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3380,12 +3562,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qualcomm.mcx.linearmapper.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3397,12 +3580,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qualcomm.mcx.policy.mfl.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3414,12 +3598,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/com.qualcomm.qti.mcx.usecase.extension.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3431,13 +3616,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/hw/camera.qcom.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "hw",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3449,13 +3635,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/hw/camera.xiaomi.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "hw",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3467,13 +3654,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/hw/com.qti.chi.override.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "hw",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3485,13 +3673,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/hw/fingerprint.lahaina.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "hw",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3503,13 +3692,14 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/hw/vendor.xiaomi.hardware.citsensorservice@1.1-impl.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
 	relative_install_path: "hw",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3521,12 +3711,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libAF.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3538,12 +3729,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libFlickerDet.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3555,12 +3747,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libI420colorconvert.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3572,12 +3765,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libMegviiFacepp-0.5.2.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3589,12 +3783,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libSNPE.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3606,7 +3801,7 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libTrueSight.so"],
 			shared_libs: [ ],
 		},
@@ -3624,12 +3819,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libaidenoiser.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3641,7 +3837,7 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libalAILDC.so"],
 			shared_libs: [ ],
 		},
@@ -3659,12 +3855,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libalCFR.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3676,7 +3873,7 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libalLDC.so"],
 			shared_libs: [ ],
 		},
@@ -3694,7 +3891,7 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libalhLDC.so"],
 			shared_libs: [ ],
 		},
@@ -3712,12 +3909,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libanc_dc_base.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3729,12 +3927,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libanc_hdr.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3746,12 +3945,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libancbase.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3763,12 +3963,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libarc_sat.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3780,7 +3981,7 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libarcsoft_hdrplus_hvx_stub.so"],
 			shared_libs: [ ],
 		},
@@ -3798,12 +3999,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libarcsoft_mf_superresolution.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3815,12 +4017,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libarcsoft_qnnhtp.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3832,7 +4035,7 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libarcsoft_super_night_raw.so"],
 			shared_libs: [ ],
 		},
@@ -3850,12 +4053,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libbitmlengine.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3867,12 +4071,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libc++_shared.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3884,12 +4089,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamera_dirty.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3901,12 +4107,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamera_scene.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3918,12 +4125,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamera_scene_dxo.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3935,12 +4143,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcamerapostproc.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3952,12 +4161,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcapiv2svacnn.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3969,12 +4179,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcapiv2svarnn.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -3986,12 +4197,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcapiv2vop.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4003,12 +4215,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcapture_beautyeffect.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4020,12 +4233,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libceres.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4037,12 +4251,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libchilog.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4054,12 +4269,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcom.qti.chinodeutils.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4071,12 +4287,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libcvface_api.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4088,12 +4305,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libdeflicker.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4105,12 +4323,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libfocus.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4122,12 +4341,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libgf_hal.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4139,12 +4359,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libhdrdynamic.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4156,12 +4377,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libhdrdynamicootf.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4173,12 +4395,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libhexagon_controller.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4190,12 +4413,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libipebpsstriping.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4207,29 +4431,32 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libipebpsstriping170.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
 
 cc_prebuilt_library_shared {
-	name: "libmegface",
+	name: "libmegface.vendor_prebuilt",
+	stem: "libmegface",
 	owner: "xiaomi",
 	strip: {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmegface.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4241,12 +4468,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmiStereoFactoryRemapBasicLib.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4258,12 +4486,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmiXmlParser.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4275,12 +4504,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmiai_portraitsupernight.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4292,12 +4522,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmialgo_basic.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4309,12 +4540,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmialgo_det_seg.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4326,12 +4558,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmialgo_ie_capture.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4343,12 +4576,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmialgo_image_colourkeeping.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4360,7 +4594,7 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmialgo_pureShot.so"],
 			shared_libs: [ ],
 		},
@@ -4378,12 +4612,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmialgo_pureView.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4395,12 +4630,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmialgo_rfs.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4412,12 +4648,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmialgo_sd.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4429,12 +4666,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmialgo_utils.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4446,12 +4684,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmialgo_video_colourkeeping.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4463,12 +4702,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmialgo_video_seg.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4480,12 +4720,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmibokeh_855.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4497,12 +4738,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmibokeh_mask.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4514,12 +4756,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmibokeh_mask_dsp.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4531,12 +4774,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmiphone_capture_bokeh.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4548,12 +4792,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmiphone_preview_bokeh.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4565,12 +4810,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmm-color-convertor.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4582,12 +4828,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libmpbase.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4599,12 +4846,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libnanopb.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4616,12 +4864,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libnotifyaudiohal.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4633,12 +4882,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libofflinedump.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4650,12 +4900,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libomp.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4667,12 +4918,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libopestriping.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4684,12 +4936,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libos.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4701,12 +4954,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libportrait_blur.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4718,12 +4972,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libpreview_beautyeffect.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4735,12 +4990,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libqll10.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4752,7 +5008,7 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libqllengine.so"],
 			shared_libs: [ ],
 		},
@@ -4770,12 +5026,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/librelight_only.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4787,12 +5044,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libremosaic_wrapper.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4804,12 +5062,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libremosaiclib.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4821,7 +5080,7 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libsensor_cal_v2.so"],
 			shared_libs: [ ],
 		},
@@ -4839,12 +5098,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libsensorcal.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4856,12 +5116,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libsensorslog.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4873,12 +5134,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libsnpe_dsp_domains_v2.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4890,12 +5152,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libsnpe_dsp_domains_v3.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4907,12 +5170,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libsns_api.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4924,12 +5188,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libsns_device_mode_stub.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4941,12 +5206,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libsns_fastRPC_util.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4958,12 +5224,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libsns_low_lat_stream_stub.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4975,12 +5242,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libsns_registry_skel.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -4992,12 +5260,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libsnsapi.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5009,12 +5278,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libsnsdiaglog.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5026,12 +5296,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libssc.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5043,12 +5314,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libssc_default_listener.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5060,12 +5332,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libssccalapi.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5077,12 +5350,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libswregistrationalgo.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5094,12 +5368,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libsynx.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5111,12 +5386,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libtfestriping.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5128,12 +5404,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libthreadutils.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5145,12 +5422,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libultrasound.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5162,12 +5440,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libvideoBokeh.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5179,12 +5458,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libvideofilter_only.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5196,12 +5476,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libvidhance.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5213,12 +5494,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libwa_depth.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5230,12 +5512,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libwa_refocus.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5247,12 +5530,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libxmi_hdr_bokeh.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5264,12 +5548,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libxmi_hdr_checker.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5281,12 +5566,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/libxmi_high_dynamic_range.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5298,12 +5584,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/sensors.mius.proximity.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5315,12 +5602,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/sensors.ssc.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5332,12 +5620,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/sensors.touch.detect.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5349,12 +5638,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/vendor.qti.hardware.camera.postproc@1.0-service-impl.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5366,12 +5656,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/vendor.xiaomi.hardware.campostproc@1.0-service-impl.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5383,12 +5674,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/vendor.xiaomi.hardware.campostproc@1.0.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5400,12 +5692,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/vendor.xiaomi.hardware.citsensorservice@1.0.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
@@ -5417,29 +5710,13 @@ cc_prebuilt_library_shared {
 		none: true,
 	},
 	target: {
-		: {
+		android_arm64: {
 			srcs: ["proprietary/vendor/lib64/vendor.xiaomi.hardware.citsensorservice@1.1.so"],
 			shared_libs: [ ],
 		},
 	},
 	compile_multilib: "64",
-	prefer: true,
-	soc_specific: true,
-}
-
-cc_prebuilt_library_shared {
-	name: "vendor.xiaomi.hardware.fx.tunnel@1.0",
-	owner: "xiaomi",
-	strip: {
-		none: true,
-	},
-	target: {
-		: {
-			srcs: ["proprietary/vendor/lib64/vendor.xiaomi.hardware.fx.tunnel@1.0.so"],
-			shared_libs: [ ],
-		},
-	},
-	compile_multilib: "64",
+	check_elf_files: false,
 	prefer: true,
 	soc_specific: true,
 }
