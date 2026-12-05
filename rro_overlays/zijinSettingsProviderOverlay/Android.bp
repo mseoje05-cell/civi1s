@@ -1,0 +1,4 @@
+runtime_resource_overlay {
+    name: "zijinSettingsProviderOverlay",
+    vendor: true,
+}

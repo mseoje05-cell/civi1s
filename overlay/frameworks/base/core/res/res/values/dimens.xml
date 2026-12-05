@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="quick_qs_offset_height">100px</dimen>
+    <dimen name="rounded_corner_radius">98px</dimen>
+    <dimen name="rounded_corner_radius_adjustment">5px</dimen>
+    <dimen name="status_bar_height_default">108px</dimen>
+</resources>
