@@ -1,0 +1,10 @@
+# Optical UDFPS (measured from OS1.0.12.0.ULPCNXM)
+ro.hardware.fp.fod=true
+ro.hardware.fp.fod.location=low
+persist.vendor.sys.fp.fod.location.X_Y=437,2046
+persist.vendor.sys.fp.fod.size.width_height=206,206
+
+# WCN6750 Wi-Fi
+ro.hardware.wlan.chip=6750
+ro.hardware.wlan.mimo=1
+ro.hardware.wlan.dbs=0
