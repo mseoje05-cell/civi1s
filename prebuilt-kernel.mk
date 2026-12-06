@@ -17,13 +17,25 @@ BOARD_PREBUILT_DTBIMAGE_DIR := $(ZIJIN_KERNEL_PATH)/dtb
 BOARD_PREBUILT_DTBOIMAGE := $(ZIJIN_KERNEL_PATH)/dtbo.img
 BOARD_INCLUDE_DTB_IN_BOOTIMG := true
 
-# Prebuilt kernel modules
-BOARD_VENDOR_RAMDISK_KERNEL_MODULES := $(wildcard $(ZIJIN_KERNEL_PATH)/vendor_ramdisk_modules/*.ko)
+# Prebuilt kernel modules (only QGKI display/touch modules in vendor_ramdisk, NO 5.4-gki modules)
+BOARD_VENDOR_RAMDISK_KERNEL_MODULES := \
+    $(ZIJIN_KERNEL_PATH)/vendor_ramdisk_modules/msm_drm.ko \
+    $(ZIJIN_KERNEL_PATH)/vendor_modules/hwid.ko \
+    $(ZIJIN_KERNEL_PATH)/vendor_modules/xiaomi_touch.ko \
+    $(ZIJIN_KERNEL_PATH)/vendor_modules/goodix_core.ko \
+    $(ZIJIN_KERNEL_PATH)/vendor_modules/synaptics_tcm_spi.ko \
+    $(ZIJIN_KERNEL_PATH)/vendor_modules/synaptics_tcm_core_module.ko
+
+BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := msm_drm.ko
+BOARD_VENDOR_RAMDISK_RECOVERY_KERNEL_MODULES_LOAD := \
+    msm_drm.ko \
+    hwid.ko \
+    xiaomi_touch.ko \
+    goodix_core.ko \
+    synaptics_tcm_spi.ko \
+    synaptics_tcm_core_module.ko
+
 BOARD_VENDOR_KERNEL_MODULES := $(wildcard $(ZIJIN_KERNEL_PATH)/vendor_modules/*.ko)
 
-# Module load order from stock modules.load (filtered against available .ko files)
-_ZIJIN_RAMDISK_KO_NAMES := $(notdir $(BOARD_VENDOR_RAMDISK_KERNEL_MODULES))
 _ZIJIN_VENDOR_KO_NAMES := $(notdir $(BOARD_VENDOR_KERNEL_MODULES))
-
-BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := $(filter $(_ZIJIN_RAMDISK_KO_NAMES),$(notdir $(shell cat $(ZIJIN_KERNEL_PATH)/vendor_ramdisk_modules/modules.load 2>/dev/null)))
 BOARD_VENDOR_KERNEL_MODULES_LOAD := $(filter $(_ZIJIN_VENDOR_KO_NAMES),$(notdir $(shell cat $(ZIJIN_KERNEL_PATH)/vendor_modules/modules.load 2>/dev/null)))
