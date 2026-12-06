@@ -1,5 +1,11 @@
 # Xiaomi Civi 1S (`zijin`) · PixelOS 14
 
+## 完整线刷包
+
+2026 年 12 月 6 日 `zijin` Fastboot 包。
+
+[下载分卷与校验文件](artifacts/) · [刷入流程](Pixel/FLASH-FASTBOOT.md)
+
 面向小米 Civi 1S（`zijin` / `k9e`）的 PixelOS 14 QPR3 适配。当前实机基线使用 `OS1.0.12.0.ULPCNXM` 的 `5.4.274-qgki-g07a0d7446d58` 预编译内核、DTB、DTBO 和设备专属驱动。构建目标为 `aosp_zijin-ap2a-userdebug`。
 
 ## 源码分支
