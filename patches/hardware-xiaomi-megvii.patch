@@ -1,0 +1,13 @@
+diff --git a/megvii/Android.bp b/megvii/Android.bp
+index b3a8500..a90eafb 100644
+--- a/megvii/Android.bp
++++ b/megvii/Android.bp
+@@ -4,6 +4,8 @@
+ // SPDX-License-Identifier: Apache-2.0
+ //
+ 
++soong_namespace {}
++
+ cc_defaults {
+     name: "libMegviiFacepp_defaults",
+     vendor: true,

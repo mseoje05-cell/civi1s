@@ -1,0 +1,15 @@
+diff --git a/Android.bp b/Android.bp
+index f0a8634..202c733 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -9,10 +9,6 @@ soong_namespace {
+ cc_library_shared {
+     name: "libfmjni",
+ 
+-    defaults: [
+-        "qcom_libfmjni_defaults",
+-    ],
+-
+     srcs: [
+         "FmIoctlsInterface.cpp",
+         "ConfigFmThs.cpp",
