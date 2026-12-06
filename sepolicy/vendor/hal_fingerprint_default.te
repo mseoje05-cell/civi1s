@@ -14,6 +14,7 @@ allow hal_fingerprint_default self:netlink_socket create_socket_perms_no_ioctl;
 
 # Props
 set_prop(hal_fingerprint_default, vendor_fp_prop)
+set_prop(vendor_init, vendor_fp_prop)
 set_prop(hal_fingerprint_default, vendor_fp_info_prop)
 
 # Sysfs
@@ -31,5 +32,6 @@ allow hal_fingerprint_default vendor_sysfs_graphics:file rw_file_perms;
 allow hal_fingerprint_default tee_device:chr_file rw_file_perms;
 allow hal_fingerprint_default uhid_device:chr_file rw_file_perms;
 allow hal_fingerprint_default vendor_fingerprint_device:chr_file rw_file_perms;
+allow hal_fingerprint_default vendor_touchfeature_device:chr_file rw_file_perms;
 allow hal_fingerprint_default input_device:dir r_dir_perms;
 allow hal_fingerprint_default input_device:chr_file rw_file_perms;
