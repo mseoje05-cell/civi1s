@@ -2,7 +2,7 @@
 <resources>
     <!-- Display cutout (verified on MikuUI zijin) -->
     <string name="config_mainBuiltInDisplayCutout">M 0,0 H -36 V 95 H 36 V 0 H 0 Z</string>
-    <bool name="config_fillMainBuiltInDisplayCutout">true</bool>
+    <bool name="config_fillMainBuiltInDisplayCutout">false</bool>
 
     <!-- 120Hz Smooth Display -->
     <integer name="config_defaultRefreshRate">0</integer>

@@ -25,9 +25,6 @@ BOOT_KERNEL_MODULES := \
 BOARD_VENDOR_RAMDISK_RECOVERY_KERNEL_MODULES_LOAD := $(BOOT_KERNEL_MODULES)
 endif
 
-# Phase 1 Bring-up: Permissive SELinux (REMOVE in Phase 3)
-BOARD_KERNEL_CMDLINE += androidboot.selinux=permissive
-
 # Properties
 TARGET_ODM_PROP += $(DEVICE_PATH)/odm.prop
 TARGET_PRODUCT_PROP += $(DEVICE_PATH)/product.prop
