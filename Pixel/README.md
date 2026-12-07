@@ -28,6 +28,7 @@
 | [01-device-firmware-analysis.md](./01-device-firmware-analysis.md) | 本地 `OS1.0.12.0.ULPCNXM` 线刷包实测拆解：UFS 分区表、`super.img` LP 布局、`boot`/`vendor_boot`/GKI 内核与模块清单、`fstab.default` 加密策略及 DTBO 硬件 BOM |
 | [02-upstream-ecosystem-research.md](./02-upstream-ecosystem-research.md) | 上游 ROM 与开源树调研：PixelOS 14 / LineageOS 21 清单、`sm8350-common` 与 `lisa` 对照、社区 `Miku_device_xiaomi_zijin` / TWRP 树参考、SM7325 兄弟机差异对比与仓库拆分规划 |
 | [03-bringup-architecture-plan.md](./03-bringup-architecture-plan.md) | 方案 A 分阶段实施路线图：Linux 编译环境要求、底包提取命令、`BoardConfig.mk` 与 `local_manifests` 基准配置、开机排错、子系统修复顺序、SELinux/签名发布及救砖预案 |
+| [06-pixelos17-adaptation-plan.md](./06-pixelos17-adaptation-plan.md) | PixelOS 17（Android 17）适配规划：上游 `seventeen` 分支核查、保留 PixelOS 16 的存储方案、关键补丁清单、跨代排雷项与实机验收标准 |
 
 ---
 
