@@ -10,3 +10,6 @@ persist.vendor.sys.fp.fod.size.width_height=206,206
 ro.hardware.wlan.chip=6750
 ro.hardware.wlan.mimo=1
 ro.hardware.wlan.dbs=0
+
+# Audio hardware
+ro.hardware.audio.primary=zijin
