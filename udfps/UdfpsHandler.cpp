@@ -11,6 +11,8 @@
 
 #include <fcntl.h>
 #include <poll.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
 #include <fstream>
 #include <thread>
 
@@ -31,6 +33,27 @@
 
 #define FOD_HBM_OFF 0
 #define FOD_HBM_ON 1
+
+// Xiaomi touch feature ioctl (Synaptics TCM / Xiaomi touch driver)
+#define TOUCH_DEV_PATH "/dev/xiaomi-touch"
+#define TOUCH_ID 0
+#define TOUCH_MAGIC 0x5400
+#define SET_CUR_VALUE 0
+#define TOUCH_IOC_SETMODE (TOUCH_MAGIC + SET_CUR_VALUE)
+#define TOUCH_FOD_ENABLE 10
+#define TOUCH_FODICON_ENABLE 16
+
+static void setTouchMode(int mode, int value) {
+    int fd = open(TOUCH_DEV_PATH, O_RDWR);
+    if (fd < 0) {
+        return;
+    }
+    int arg[256] = {TOUCH_ID, mode, value};
+    if (ioctl(fd, TOUCH_IOC_SETMODE, arg) < 0) {
+        LOG(ERROR) << "ioctl TOUCH_IOC_SETMODE mode=" << mode << " value=" << value << " failed";
+    }
+    close(fd);
+}
 
 using ::aidl::android::hardware::biometrics::fingerprint::AcquiredInfo;
 
@@ -63,6 +86,9 @@ class XiaomiUdfpsHandler : public UdfpsHandler {
   public:
     void init(fingerprint_device_t* device) {
         mDevice = device;
+
+        setTouchMode(TOUCH_FOD_ENABLE, 1);
+        setTouchMode(TOUCH_FODICON_ENABLE, 1);
 
         std::thread([this]() {
             android::base::unique_fd fd(open(FOD_UI_PATH, O_RDONLY));
