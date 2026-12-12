@@ -1,0 +1,2 @@
+hal_client_domain(system_server, vendor_hal_citsensorservice_xiaomi)
+get_prop(system_server, pih_disable_prop)
