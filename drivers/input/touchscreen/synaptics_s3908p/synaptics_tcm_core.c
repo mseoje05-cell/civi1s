@@ -3667,9 +3667,7 @@ static void syna_tcm_helper_work(struct work_struct *work)
 			LOGE(tcm_hcd->pdev->dev.parent,
 					"Failed to re-initialze touch reporting\n");
 		}
-#ifdef CONFIG_FACTORY_BUILD
 		syna_tcm_set_cur_value(Touch_Fod_Enable, FOD_STATUS_UNLOCKING);
-#endif
 
 		/* resend the charger bit after reset */
 		syna_tcm_set_charge_status();
@@ -5495,7 +5493,7 @@ static const struct file_operations tpdbg_operations = {
 #endif
 
 #ifdef SYNAPTICS_POWERSUPPLY_CB
-static int syna_tcm_get_charging_status()
+static int syna_tcm_get_charging_status(void)
 {
 #ifdef CONFIG_QGKI_SYSTEM
 	int is_charging = 0;
@@ -6273,7 +6271,9 @@ static int syna_tcm_probe(struct platform_device *pdev)
 			"read touchmode data from IC failed!\n");
 	}
 	syna_tcm_init_touchmode_data();
-	// xiaomitouch_register_modedata(0, p_xiaomi_touch_interfaces);
+	xiaomitouch_register_modedata(0, p_xiaomi_touch_interfaces);
+	syna_tcm_set_cur_value(Touch_Fod_Enable, FOD_STATUS_UNLOCKING);
+	syna_tcm_set_cur_value(Touch_FodIcon_Enable, 1);
 #endif
 
 prepare_modules:

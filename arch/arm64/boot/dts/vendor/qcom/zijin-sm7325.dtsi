@@ -85,8 +85,8 @@ And public attribution of xiaomi platforms
 	status = "ok";
 	qcom,rt;
 	pinctrl-1 = <&qupv3_se13_spi_sleep &qupv3_se13_spi_sleep_cs>;
-	xiaomi_ts_touch@0 {
-		compatible = "xiaomi,ts-spi";
+	synaptics_tcm@0 {
+		compatible = "synaptics,tcm-spi";
 		reg = <0>;
 		spi-max-frequency = <20000000>;
 		interrupt-parent = <&tlmm>;

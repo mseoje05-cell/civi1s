@@ -382,6 +382,7 @@
 	mi,local-hbm-enabled;
 	mi,local-hbm-off-to-hbm-51-index = <1>;
 	mi,local-hbm-off-to-normal-51-index = <1>;
+	mi,local-hbm-on-1000nit-51-index = <6>;
 	mi,local-hbm-on-87-index = <5>;
 	mi,local-hbm-hlpm-on-87-index = <10>;
 	mi,doze-hbm-dbv-level = <245>;
@@ -401,8 +402,6 @@
 
 	mi,panel-on-dimming-delay = <120>;
 
-	qcom,esd-check-enabled;
-	qcom,esd-aod-check-enabled;
 	qcom,mdss-dsi-panel-status-check-mode = "reg_read";
 	qcom,mdss-dsi-panel-status-offset-command = [
 		39 01 00 00 00 00 05 FF AA 55 A5 81
@@ -566,7 +565,6 @@
 
 			mi,mdss-dsi-local-hbm-off-to-normal-command = [
 				15 01 00 00 00 00 02 53 20
-				39 00 00 00 00 00 03 51 00 00
 				39 00 00 00 00 00 02 6F 02
 				39 01 00 00 00 00 02 87 04
 			];
@@ -574,7 +572,6 @@
 
 			mi,mdss-dsi-local-hbm-off-to-hbm-command = [
 				15 01 00 00 00 00 02 53 20
-				39 00 00 00 00 00 03 51 00 00
 				39 00 00 00 00 00 02 6F 02
 				39 01 00 00 00 00 02 87 04
 			];
@@ -819,7 +816,6 @@
 
 			mi,mdss-dsi-local-hbm-off-to-normal-command = [
 				39 01 00 00 00 00 02 53 20
-				39 00 00 00 00 00 03 51 00 00
 				39 00 00 00 00 00 02 6F 02
 				39 01 00 00 00 00 02 87 04
 			];
@@ -827,7 +823,6 @@
 
 			mi,mdss-dsi-local-hbm-off-to-hbm-command = [
 				39 01 00 00 00 00 02 53 20
-				39 00 00 00 00 00 03 51 00 00
 				39 00 00 00 00 00 02 6F 02
 				39 01 00 00 00 00 02 87 04
 			];
