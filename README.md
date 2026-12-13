@@ -1,74 +1,78 @@
-# Xiaomi Civi 1S (`zijin`) · PixelOS 14
+# Xiaomi Civi 1S (`zijin`) · PixelOS 17 (Android 17) 发布页
 
-面向小米 Civi 1S（`zijin` / `k9e`）的 PixelOS 14 QPR3 适配。当前实机基线使用 `OS1.0.12.0.ULPCNXM` 的 `5.4.274-qgki-g07a0d7446d58` 预编译内核、DTB、DTBO 和设备专属驱动。构建目标为 `aosp_zijin-ap2a-userdebug`。
+本分支存放 **Xiaomi Civi 1S（`zijin` / `k9e`）** 的 **PixelOS 17（Android 17 / `CP2A.260605.016`）** 完整刷机包、配套镜像以及实机修复 Magisk 模块。
 
-## 源码分支
+- **系统版本**：PixelOS 17 (`seventeen` / `android-17.0.0_r1` / `CP2A.260605.016`)，内置完整 GApps
+- **内核版本**：`Linux 5.4.302-qgki`（Clang 22.0.2），吸收 PixelOS 14 / 16 全部显示（Local HBM / 挖孔）、触控、Goodix 屏下指纹、Wi-Fi、快充死锁等实机补丁
+- **安全状态**：原生 SELinux `Enforcing`、强制加密
 
-| 分支 | 路径 | 12 月 6 日实机基线 |
+---
+
+## 1. 产物清单（位于 [`artifacts/`](artifacts/)）
+
+| 文件 | 说明 | SHA-256 |
 | --- | --- | --- |
-| `device-zijin` | `device/xiaomi/zijin` | `530d8e4` · Wi-Fi、Goodix、挖孔、Enforcing |
-| `device-sm8350-common` | `device/xiaomi/sm8350-common` | `35be75c` · 启动、屏下指纹、SELinux 策略 |
-| `kernel-zijin` | `device/xiaomi/zijin-kernel` | `dec45d9` · 原厂内核、DTB、DTBO、启动模块 |
-| `vendor-sm8350-common` | `vendor/xiaomi/sm8350-common` | `6e37810` · 8 个与 CAF 显示栈匹配的库 |
-| `vendor-zijin` | `vendor/xiaomi/zijin` | `14af1f8` · 专属驱动和构建兼容修复 |
+| `PixelOS_zijin-17.0-20261213-0727.zip.part-00` / `part-01` | 完整 ROM 分卷（合并后 `2.6 GiB`） | 见 [`artifacts/SHA256SUMS.parts`](artifacts/SHA256SUMS.parts) |
+| `PixelOS_zijin-17.0-20261213-0727.zip`（合并后） | PixelOS 17 完整卡刷包 | `ebbcd0c5dbd9139334fe4dfd6d59ebedffbd98fc638109043c11bc7008ee838c` |
+| `boot.img` / `vendor_boot.img` / `dtbo.img` / `vbmeta.img` / `vbmeta_system.img` | 配套底包与 Recovery 镜像 | 见 [`artifacts/SHA256SUMS`](artifacts/SHA256SUMS) |
+| **[`zijin-pixelos17-fix-v1.0.zip`](https://github.com/mseoje05-cell/civi1s/raw/pixelos17-20261213/artifacts/zijin-pixelos17-fix-v1.0.zip)** | **推荐 Magisk 二合一修复模块（107 KB）** | `467738651c817a54648bb48fbd6fb0ede093621c146077f112c2013da7a30bda` |
 
-`main` 保存构建清单、四个上游补丁和工程说明。清单固定上述分支的实机提交，以及需要兼容补丁的上游基准。早期方案、底包拆解及设备树报告见 [调研文档索引](Pixel/README.md)。
+---
 
-## 构建
-
-在 Linux 构建机使用 `repo`、Git LFS 和 Android 14 编译环境。实机构建使用 `PixelOS-AOSP/manifest` 的 `fourteen` 分支，基准提交为 `b70d7fa25ea05d37bb2b2d8c6011da6451e72a6a`。
+## 2. 下载与刷入步骤
 
 ```bash
-git clone https://github.com/mseoje05-cell/civi1s.git
-zijin_repo=$(realpath civi1s)
-mkdir pixelos
-cd pixelos
-repo init -u https://github.com/PixelOS-AOSP/manifest.git -b fourteen --git-lfs
-mkdir -p .repo/local_manifests
-cp "$zijin_repo/local_manifests/zijin.xml" .repo/local_manifests/
-repo sync -c -j8
+git clone --depth 1 --single-branch --branch pixelos17-20261213 https://github.com/mseoje05-cell/civi1s.git civi1s-pixelos17
+cd civi1s-pixelos17/artifacts
+sha256sum -c SHA256SUMS.parts &&
+  cat PixelOS_zijin-17.0-20261213-0727.zip.part-* > PixelOS_zijin-17.0-20261213-0727.zip &&
+  sha256sum -c SHA256SUMS
 ```
-
-已有构建树如果手动克隆过设备树、内核或另有 `hardware_xiaomi.xml`，先盘点路径和本地改动。上面的同步步骤适用于新目录，既有树可继续使用原检出和构建缓存。
-
-首次构建前，把四个补丁应用到下面各自的 Git 项目。已应用的补丁可以用同一命令加 `--reverse --check` 确认。
+*(macOS 请将 `sha256sum` 替换为 `shasum -a 256`。)*
 
 ```bash
-git -C hardware/xiaomi apply "$zijin_repo/patches/hardware-xiaomi-megvii.patch"
-git -C vendor/qcom/opensource/libfmjni apply "$zijin_repo/patches/libfmjni-qpr3.patch"
-git -C packages/modules/IntentResolver apply "$zijin_repo/patches/intentresolver-qpr3.patch"
-git -C packages/services/Telephony apply "$zijin_repo/patches/telephony-qpr3.patch"
+adb reboot bootloader
+fastboot getvar product   # 确认输出 zijin
+fastboot flash dtbo dtbo.img
+fastboot flash vendor_boot vendor_boot.img
+fastboot flash boot boot.img
+fastboot reboot recovery
 ```
 
-| 补丁 | 上游基准 | 用途 |
-| --- | --- | --- |
-| `hardware-xiaomi-megvii.patch` | `dc4e80cf899eea53fde64fac3cfb91300c58b164` | 隔离 Megvii 的 Soong 模块命名空间 |
-| `libfmjni-qpr3.patch` | `055b0bed7a5f8822fc7c4658fff44c886177cb9b` | 去掉当前清单里缺失的 FMRadio defaults |
-| `intentresolver-qpr3.patch` | `dddee4f69af488d667fc138553e74cb5088a0c3c` | 适配 QPR3 Framework 的三参数接口 |
-| `telephony-qpr3.patch` | `b17668b134791341fd8d564f9f2943b6a5c585c7` | 用当前 Framework 的 UID 接口保留对 shell 的限制 |
+进入 PixelOS 17 Recovery 后：
+1. **Factory reset** → **Format data/factory reset** → **Format data**
+2. 返回主菜单 → **Apply update** → **Apply from ADB**
+3. 电脑执行：`adb sideload PixelOS_zijin-17.0-20261213-0727.zip`
+4. 完成后选择 **Reboot system now**。
 
-```bash
-export OUT_DIR=/mnt/ssd/out
-export CCACHE_DIR=/mnt/ssd/ccache
-source build/envsetup.sh
-breakfast zijin userdebug
-export INLINE_KERNEL_BUILDING=true
-mka bacon -j16
-```
+---
 
-`INLINE_KERNEL_BUILDING=true` 放在 `breakfast` 之后。高通原生模块需要从 `kernel/xiaomi/sm8350` 导出头文件，ROM 的启动内核仍取自 `device/xiaomi/zijin-kernel`。如已配置 `ccache`，保留缓存和 `OUT_DIR` 供后续增量构建。
+## 3. 推荐安装：Magisk 修复模块 `zijin-pixelos17-fix-v1.0.zip`
 
-## 实机和产物状态
+- **直链下载**：[`artifacts/zijin-pixelos17-fix-v1.0.zip`](https://github.com/mseoje05-cell/civi1s/raw/pixelos17-20261213/artifacts/zijin-pixelos17-fix-v1.0.zip)（普通 Git 文件，无需 Git LFS）
+- **适用范围**：本构建（`PixelOS_zijin-17.0-20261213-0727`）+ 已安装 Magisk（实测 Magisk v31.1 + `Enforcing` 通过）
 
-| 项目 | 2026 年 12 月 6 日的验证结果 |
-| --- | --- |
-| 启动 | B 槽进系统。早期 `vendor_boot` 混入另一套 GKI 模块，后收敛为 6 个 QGKI 显示和触控模块。补齐 `vendor` 缺失库后首次开机成功。 |
-| Wi-Fi | 修复 WCN6750 配置路径后实机可用。国内联网状态图标通过本机 Captive Portal 地址调整恢复。 |
-| 指纹和显示 | 实机通过指纹录入。修复 Goodix 加载名、触控联动和 Local HBM，并更新 CAF 显示库。一次 Enforcing 采样中 `sde_err` 和 `sdm_err22` 均为 0。挖孔周围的方形遮挡已修。 |
-| SELinux 和加密 | 实机报告 `getenforce = Enforcing`、`ro.crypto.state = encrypted`。相机全模式、通话和多轮重启解锁仍需专门跑一遍。 |
-| Magisk | 原机单独修补并刷入 Magisk 31.1 `boot_b`。之后只更新 `vendor_b`、`odm_b` 和 `vendor_boot_b`，日志确认 Root 保留。 |
+### 修复的两项问题
+1. **QTI PowerHAL / `ANDR-PERF-MPCTL` 交互提频失败（彻底根治）**
+   - 闭源 `/vendor/lib64/libqti-perfd.so` 中小米自加的 `return repeat opt` 静态字符串防重复检查从未清空缓存，导致 PowerHAL 连续下发 120Hz 触控交互提频锁时频繁报 `Failed to acquire lock`。
+   - 模块通过 Magisk 挂载补丁版 `/vendor/lib64/libqti-perfd.so`（将偏移 `0x2f734` 的 `cbz w0, 0x2f7f4` 改为 `nop`，保留高通原生 `ActiveRequestList::IsActive` 正常去重逻辑），重启后 `return repeat opt` 与 `Failed to acquire lock` 均降为 **0 次**。
+2. **1S 电池鉴权失败与内核 `verify_digest` 栈溢出（开机系统内生效）**
+   - 本次构建内核 `zijin_QGKI.config` 遗漏 `CONFIG_BQ_FG_1S=y`，导致 `BATTERY_DIGEST_LEN=20`（1S 实际为 32），每次插拔线 `batterysecret` 写入 `verify_digest` 会触发 20 字节栈溢出并报错 `failed cale the fg digest`，最终置 `authentic=0`。
+   - 模块 `service.sh` 在 `late_start`（早于 `sys.boot_completed=1` 启动 `batterysecret`）将 `/sys/class/qcom-battery/authentic` 置为 `1` 并带竞态兜底检查；`batterysecret` 启动读到 `authentic=1` 后会直接跳过电芯 `verify_digest` 校验（彻底避免栈溢出和报错），同时**保留小米原装 PD/PPS 充电头 `pd_verifed` 加密握手**。
+   - *说明*：关机充电不加载 Magisk，后续内核重编补齐 `CONFIG_BQ_FG_1S=y` 后即可在关机充电场景一并根治。
 
-- 早期整包 `PixelOS_zijin-14.0-20261205-1851.zip` 的 Mac 下载件为 2.1 GiB，SHA-256 为 `f0aeb262dda9207bb26425942a789641cab228ea4a428047779e20f61844d8d9`。后续实机是按分区增量更新的，覆盖了上表中的 Wi-Fi、显示、指纹和 Enforcing 改动。
-- Mac 的 `Pixel/out/` 留存这轮的 `vendor.img`、`odm.img` 和 `vendor_boot.img`。`Pixel/out/backup_permissive/` 中保存切换前的 `vendor_boot.img` 和 `vendor.img`，原始及 Magisk 修补的 `boot.img` 分开保存。
-- 改 vendor 配置或驱动时可以编 `mka vendorimage`。改 ODM 或启动 ramdisk 时，按实际改动一起生成 `odmimage` 和 `vendorbootimage`。发布整包时保留对应的 `target-files.zip`，供后续生成基于该版本的增量 OTA。
-- 刷机前确认目标是 `zijin`，核对当前槽位、镜像来源和 SHA-256。此开发版需要保持 Bootloader 解锁。首次侧载后，旧 OTA 仍可能覆盖修好的启动镜像，使用同一版本的 OTA 和配套启动镜像。
+### 安装方法
+- 打开 **Magisk App** → **模块** → **从本地安装** → 选择 `zijin-pixelos17-fix-v1.0.zip` → **重启手机**。
+- 或通过 ADB：
+  ```bash
+  adb push zijin-pixelos17-fix-v1.0.zip /data/local/tmp/
+  adb shell su -c "magisk --install-module /data/local/tmp/zijin-pixelos17-fix-v1.0.zip && rm -f /data/local/tmp/zijin-pixelos17-fix-v1.0.zip"
+  adb reboot
+  ```
+
+---
+
+## 4. 对应源码分支与文档
+- 源码分支：`device-zijin-17`、`device-sm8350-common-17`、`kernel-zijin-17`、`vendor-zijin-17`、`vendor-sm8350-common-17`
+- 详细刷机说明：[`Pixel/FLASH-PIXELOS17.md`](Pixel/FLASH-PIXELOS17.md)
+- 适配记录与补丁索引：[`Pixel/06-pixelos17-adaptation-plan.md`](Pixel/06-pixelos17-adaptation-plan.md)
