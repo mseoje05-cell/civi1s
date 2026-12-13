@@ -100,6 +100,8 @@ as anyway perflock calls of these resources would fail. -->
         <Config MajorValue="0xC" MinorValue="0x3" Supported="no" Target="yupik" />
         <Config MajorValue="0xC" MinorValue="0xA" Supported="no" Target="yupik" /> <!-- cpubw_hmon_low_power_ceil_mbps -->
         <Config MajorValue="0xC" MinorValue="0xB" Supported="no" Target="yupik" /> <!-- cpubw_hmon_low_power_io_percent -->
+        <Config MajorValue="0xB" MinorValue="0x1" Supported="no" Target="yupik" /> <!-- irq_balancer -->
+        <Config MajorValue="0xC" MinorValue="0x6" Supported="no" Target="yupik" /> <!-- cpu-llcc-ddr-bw max_freq -->
 
         <Config MajorValue="0xD" MinorValue="0x0" Node="/sys/class/devfreq/18590100.qcom,cpu%d-cpu-l3-lat/min_freq" />
         <Config MajorValue="0xD" MinorValue="0x1" Node="/sys/class/devfreq/18590100.qcom,cpu0-cpu-l3-lat/mem_latency/ratio_ceil" />
