@@ -69,6 +69,8 @@ on init
 
 on early-fs
     start vold
+
+on early-fs && property:ro.boot.product.vendor.sku=lahaina
     exec_background u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules/ cnss2
 
 on fs

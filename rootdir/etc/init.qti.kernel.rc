@@ -75,6 +75,23 @@ service kernel-post-boot /vendor/bin/sh /vendor/bin/init.kernel.post_boot.sh
 on property:sys.boot_completed=1
     write /proc/sys/vm/page-cluster 0
 
+    # Balanced uclamp tuning
+    write /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 1
+    write /dev/cpuctl/top-app/cpu.uclamp.min 10
+    write /dev/cpuctl/top-app/cpu.uclamp.max max
+    write /dev/cpuctl/foreground/cpu.uclamp.latency_sensitive 1
+    write /dev/cpuctl/foreground/cpu.uclamp.min 0
+    write /dev/cpuctl/foreground/cpu.uclamp.max max
+    write /dev/cpuctl/camera-daemon/cpu.uclamp.latency_sensitive 1
+    write /dev/cpuctl/camera-daemon/cpu.uclamp.min 10
+    write /dev/cpuctl/background/cpu.uclamp.max 50
+    write /dev/cpuctl/system-background/cpu.uclamp.max 50
+
+    # Silence aw882xx SmartPA debug logs and kernel printk noise
+    write /sys/bus/i2c/drivers/aw882xx_smartpa/1-0034/print_dbg 0
+    write /sys/bus/i2c/drivers/aw882xx_smartpa/1-0035/print_dbg 0
+    write /proc/sys/kernel/printk "4 4 1 7"
+
     start kernel-post-boot
 
 service vendor.msm_irqbalance /vendor/bin/msm_irqbalance -f /system/vendor/etc/msm_irqbalance.conf
