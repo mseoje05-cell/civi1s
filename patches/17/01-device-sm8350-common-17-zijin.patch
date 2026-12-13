@@ -1,0 +1,187 @@
+diff --git a/common.mk b/common.mk
+index 90937cd..521310e 100644
+--- a/common.mk
++++ b/common.mk
+@@ -219,10 +219,6 @@ PRODUCT_COPY_FILES += \
+ PRODUCT_PACKAGES += \
+     android.hardware.health-service.qti
+ 
+-# HotwordEnrollement
+-PRODUCT_COPY_FILES += \
+-    $(LOCAL_PATH)/configs/privapp-permissions-hotword.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/privapp-permissions-hotword.xml
+-
+ # Init scripts
+ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/rootdir/etc/init.batterysecret.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.batterysecret.rc \
+diff --git a/proprietary-files.txt b/proprietary-files.txt
+index 0c11000..97889b0 100644
+--- a/proprietary-files.txt
++++ b/proprietary-files.txt
+@@ -298,9 +298,6 @@ vendor/lib64/libgsl.so
+ vendor/lib64/libllvm-glnext.so
+ vendor/lib64/libllvm-qcom.so
+ 
+-# HotwordEnrollment
+-product/priv-app/HotwordEnrollmentOKGoogleHEXAGON_WIDEBAND/HotwordEnrollmentOKGoogleHEXAGON_WIDEBAND.apk
+-product/priv-app/HotwordEnrollmentXGoogleHEXAGON_WIDEBAND/HotwordEnrollmentXGoogleHEXAGON_WIDEBAND.apk
+ system_ext/etc/permissions/com.android.hotwordenrollment.common.util.xml
+ system_ext/framework/com.android.hotwordenrollment.common.util.jar
+ 
+diff --git a/rootdir/etc/init.qti.kernel.rc b/rootdir/etc/init.qti.kernel.rc
+index aabe550..6f91b73 100644
+--- a/rootdir/etc/init.qti.kernel.rc
++++ b/rootdir/etc/init.qti.kernel.rc
+@@ -75,6 +75,23 @@ service kernel-post-boot /vendor/bin/sh /vendor/bin/init.kernel.post_boot.sh
+ on property:sys.boot_completed=1
+     write /proc/sys/vm/page-cluster 0
+ 
++    # Balanced uclamp tuning
++    write /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 1
++    write /dev/cpuctl/top-app/cpu.uclamp.min 10
++    write /dev/cpuctl/top-app/cpu.uclamp.max max
++    write /dev/cpuctl/foreground/cpu.uclamp.latency_sensitive 1
++    write /dev/cpuctl/foreground/cpu.uclamp.min 0
++    write /dev/cpuctl/foreground/cpu.uclamp.max max
++    write /dev/cpuctl/camera-daemon/cpu.uclamp.latency_sensitive 1
++    write /dev/cpuctl/camera-daemon/cpu.uclamp.min 10
++    write /dev/cpuctl/background/cpu.uclamp.max 50
++    write /dev/cpuctl/system-background/cpu.uclamp.max 50
++
++    # Silence aw882xx SmartPA debug logs and kernel printk noise
++    write /sys/bus/i2c/drivers/aw882xx_smartpa/1-0034/print_dbg 0
++    write /sys/bus/i2c/drivers/aw882xx_smartpa/1-0035/print_dbg 0
++    write /proc/sys/kernel/printk "4 4 1 7"
++
+     start kernel-post-boot
+ 
+ service vendor.msm_irqbalance /vendor/bin/msm_irqbalance -f /system/vendor/etc/msm_irqbalance.conf
+diff --git a/rootdir/etc/init.target.rc b/rootdir/etc/init.target.rc
+index 5340ea5..fd3bc0b 100644
+--- a/rootdir/etc/init.target.rc
++++ b/rootdir/etc/init.target.rc
+@@ -69,6 +69,8 @@ on init
+ 
+ on early-fs
+     start vold
++
++on early-fs && property:ro.boot.product.vendor.sku=lahaina
+     exec_background u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules/ cnss2
+ 
+ on fs
+diff --git a/sepolicy/private/system_server.te b/sepolicy/private/system_server.te
+new file mode 100644
+index 0000000..8ad37a2
+--- /dev/null
++++ b/sepolicy/private/system_server.te
+@@ -0,0 +1 @@
++hal_client_domain(system_server, vendor_hal_citsensorservice_xiaomi)
+diff --git a/sepolicy/public/attributes b/sepolicy/public/attributes
+index c5a79e7..4f40c3a 100644
+--- a/sepolicy/public/attributes
++++ b/sepolicy/public/attributes
+@@ -1,3 +1,8 @@
+ attribute hal_mlipay;
+ attribute hal_mlipay_client;
+ attribute hal_mlipay_server;
++
++# Citsensor
++attribute vendor_hal_citsensorservice_xiaomi;
++attribute vendor_hal_citsensorservice_xiaomi_client;
++attribute vendor_hal_citsensorservice_xiaomi_server;
+diff --git a/sepolicy/vendor/attributes b/sepolicy/vendor/attributes
+index 0981fe0..9b32141 100644
+--- a/sepolicy/vendor/attributes
++++ b/sepolicy/vendor/attributes
+@@ -6,7 +6,3 @@ attribute vendor_hal_camerapostproc_xiaomi;
+ attribute vendor_hal_camerapostproc_xiaomi_client;
+ attribute vendor_hal_camerapostproc_xiaomi_server;
+ 
+-# Citsensor
+-attribute vendor_hal_citsensorservice_xiaomi;
+-attribute vendor_hal_citsensorservice_xiaomi_client;
+-attribute vendor_hal_citsensorservice_xiaomi_server;
+diff --git a/sepolicy/vendor/hal_fingerprint_default.te b/sepolicy/vendor/hal_fingerprint_default.te
+index fb1d66a..a57ec26 100644
+--- a/sepolicy/vendor/hal_fingerprint_default.te
++++ b/sepolicy/vendor/hal_fingerprint_default.te
+@@ -34,5 +34,6 @@ allow hal_fingerprint_default vendor_sysfs_graphics:file rw_file_perms;
+ allow hal_fingerprint_default tee_device:chr_file rw_file_perms;
+ allow hal_fingerprint_default uhid_device:chr_file rw_file_perms;
+ allow hal_fingerprint_default vendor_fingerprint_device:chr_file rw_file_perms;
++allow hal_fingerprint_default vendor_touchfeature_device:chr_file rw_file_perms;
+ allow hal_fingerprint_default input_device:dir r_dir_perms;
+ allow hal_fingerprint_default input_device:chr_file rw_file_perms;
+diff --git a/sepolicy/vendor/mi_thermald.te b/sepolicy/vendor/mi_thermald.te
+index e530cf2..5d15052 100644
+--- a/sepolicy/vendor/mi_thermald.te
++++ b/sepolicy/vendor/mi_thermald.te
+@@ -26,3 +26,6 @@ allow mi_thermald sysfs_devices_system_cpu:file rw_file_perms;
+ 
+ allow mi_thermald self:capability { fsetid sys_boot chown fowner };
+ allow mi_thermald self:capability2 { wake_alarm block_suspend };
++
++vendor_internal_prop(vendor_mi_thermal_prop)
++set_prop(mi_thermald, vendor_mi_thermal_prop)
+diff --git a/sepolicy/vendor/property_contexts b/sepolicy/vendor/property_contexts
+index e3b9936..669c99b 100644
+--- a/sepolicy/vendor/property_contexts
++++ b/sepolicy/vendor/property_contexts
+@@ -11,3 +11,7 @@ ro.hardware.fp.udfps                u:object_r:vendor_fp_prop:s0
+ # Mlipay
+ persist.vendor.sys.pay.             u:object_r:vendor_mlipay_prop:s0
+ persist.vendor.sys.provision.status u:object_r:vendor_mlipay_prop:s0
++
++# Thermal
++vendor.sys.thermal.                 u:object_r:vendor_mi_thermal_prop:s0
++persist.vendor.tracking.dfs         u:object_r:vendor_mi_thermal_prop:s0
+diff --git a/udfps/UdfpsHandler.cpp b/udfps/UdfpsHandler.cpp
+index b1058ab..40b93ae 100644
+--- a/udfps/UdfpsHandler.cpp
++++ b/udfps/UdfpsHandler.cpp
+@@ -11,6 +11,8 @@
+ 
+ #include <fcntl.h>
+ #include <poll.h>
++#include <sys/ioctl.h>
++#include <unistd.h>
+ #include <fstream>
+ #include <thread>
+ 
+@@ -32,6 +34,27 @@
+ #define FOD_HBM_OFF 0
+ #define FOD_HBM_ON 1
+ 
++// Xiaomi touch feature ioctl (Synaptics TCM / Xiaomi touch driver)
++#define TOUCH_DEV_PATH "/dev/xiaomi-touch"
++#define TOUCH_ID 0
++#define TOUCH_MAGIC 0x5400
++#define SET_CUR_VALUE 0
++#define TOUCH_IOC_SETMODE (TOUCH_MAGIC + SET_CUR_VALUE)
++#define TOUCH_FOD_ENABLE 10
++#define TOUCH_FODICON_ENABLE 16
++
++static void setTouchMode(int mode, int value) {
++    int fd = open(TOUCH_DEV_PATH, O_RDWR);
++    if (fd < 0) {
++        return;
++    }
++    int arg[256] = {TOUCH_ID, mode, value};
++    if (ioctl(fd, TOUCH_IOC_SETMODE, arg) < 0) {
++        LOG(ERROR) << "ioctl TOUCH_IOC_SETMODE mode=" << mode << " value=" << value << " failed";
++    }
++    close(fd);
++}
++
+ using ::aidl::android::hardware::biometrics::fingerprint::AcquiredInfo;
+ 
+ template <typename T>
+@@ -64,6 +87,9 @@ class XiaomiUdfpsHandler : public UdfpsHandler {
+     void init(fingerprint_device_t* device) {
+         mDevice = device;
+ 
++        setTouchMode(TOUCH_FOD_ENABLE, 1);
++        setTouchMode(TOUCH_FODICON_ENABLE, 1);
++
+         std::thread([this]() {
+             android::base::unique_fd fd(open(FOD_UI_PATH, O_RDONLY));
+             if (fd < 0) {

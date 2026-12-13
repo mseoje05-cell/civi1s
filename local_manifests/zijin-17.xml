@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+    <!-- Upstream PixelOS 17 hardware/xiaomi -->
+    <project path="hardware/xiaomi" name="PixelOS-AOSP/android_hardware_xiaomi" remote="github" revision="seventeen" clone-depth="1" />
+
+    <!-- Verified Xiaomi Civi 1S (zijin) PixelOS 17 branches (all patches & libssccalapi.so pre-integrated) -->
+    <remote name="civi1s" fetch="https://github.com/mseoje05-cell" />
+    <project path="device/xiaomi/zijin" name="civi1s" remote="civi1s" revision="a596dae7957a473d3828de396c6ac8ec2748c47f" upstream="refs/heads/device-zijin-17" clone-depth="1" />
+    <project path="device/xiaomi/sm8350-common" name="civi1s" remote="civi1s" revision="e2e2402ca2bbe94cf827f69cdc5d75c7e65d2339" upstream="refs/heads/device-sm8350-common-17" clone-depth="1" />
+    <project path="kernel/xiaomi/sm8350" name="civi1s" remote="civi1s" revision="0fb7655f9216d728e94ef0ee99213a6036bf5e40" upstream="refs/heads/kernel-zijin-17" clone-depth="1" />
+    <project path="vendor/xiaomi/zijin" name="civi1s" remote="civi1s" revision="1adf30b6231daebc1c9fb4c93c10be637e1ca0bf" upstream="refs/heads/vendor-zijin-17" clone-depth="1" />
+    <project path="vendor/xiaomi/sm8350-common" name="civi1s" remote="civi1s" revision="7e9747d2c0d995fdd2a3e00e6a61fbc8d853cf88" upstream="refs/heads/vendor-sm8350-common-17" clone-depth="1" />
+</manifest>

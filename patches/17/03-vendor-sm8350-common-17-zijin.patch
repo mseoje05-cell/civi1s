@@ -1,0 +1,115 @@
+diff --git a/Android.bp b/Android.bp
+index 67fba17..0a5cb3e 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -13061,30 +13061,6 @@ android_app_import {
+     soc_specific: true,
+ }
+ 
+-android_app_import {
+-    name: "HotwordEnrollmentOKGoogleHEXAGON_WIDEBAND",
+-    owner: "xiaomi",
+-    apk: "proprietary/product/priv-app/HotwordEnrollmentOKGoogleHEXAGON_WIDEBAND/HotwordEnrollmentOKGoogleHEXAGON_WIDEBAND.apk",
+-    certificate: "platform",
+-    dex_preopt: {
+-        enabled: false,
+-    },
+-    privileged: true,
+-    product_specific: true,
+-}
+-
+-android_app_import {
+-    name: "HotwordEnrollmentXGoogleHEXAGON_WIDEBAND",
+-    owner: "xiaomi",
+-    apk: "proprietary/product/priv-app/HotwordEnrollmentXGoogleHEXAGON_WIDEBAND/HotwordEnrollmentXGoogleHEXAGON_WIDEBAND.apk",
+-    certificate: "platform",
+-    dex_preopt: {
+-        enabled: false,
+-    },
+-    privileged: true,
+-    product_specific: true,
+-}
+-
+ android_app_import {
+     name: "PowerOffAlarm",
+     owner: "xiaomi",
+@@ -15171,8 +15147,21 @@ filegroup {
+     ],
+ }
+ 
+-cc_library_shared {
++cc_prebuilt_library_shared {
+     name: "libssccalapi",
++    owner: "xiaomi",
++    strip: {
++        none: true,
++    },
++    target: {
++        android_arm64: {
++            srcs: [
++                "proprietary/vendor/lib64/libssccalapi.so",
++            ],
++        },
++    },
+     compile_multilib: "64",
++    check_elf_files: false,
++    prefer: true,
+     soc_specific: true,
+ }
+diff --git a/proprietary/vendor/etc/perf/perfboostsconfig.xml b/proprietary/vendor/etc/perf/perfboostsconfig.xml
+index b0141a7..6fdcce2 100644
+--- a/proprietary/vendor/etc/perf/perfboostsconfig.xml
++++ b/proprietary/vendor/etc/perf/perfboostsconfig.xml
+@@ -64,7 +64,7 @@
+        <Config
+            Id="0x00001081" Type="1" Enable="true" Timeout="2000" Target="yupik"
+            Resources="0x40C00000, 0x1, 0x40804000, 0xFFF, 0x40804100, 0xFFF, 0x40804200, 0xFFF,
+-                    0x40800000, 0xFFF, 0x40800100, 0xFFF, 0x40800200, 0xFFF, 0x43018000, 0xFF,
++                    0x40800000, 0xFFF, 0x40800100, 0xFFF, 0x40800200, 0xFFF,
+                     0x43010000, 0xFF,0x40400000, 0x1,0x42C10000, 0x1, 0x43430100, 0x1FC8,
+                     0x43430000, 0x1FC8, 0x43400000, 0xFFFF, 0x4281C000, 2000" />
+ 
+@@ -136,7 +136,7 @@
+        <Config
+            Id="0x00001082" Type="1" Enable="true" Timeout="600" Target="yupik"
+            Resources="0x40C00000, 0x1, 0x40804000, 0xFFF, 0x40804100, 0xFFF, 0x40804200, 0xFFF,
+-                    0x40800000, 0xFFF, 0x40800100, 0xFFF, 0x40800200, 0xFFF, 0x43018000, 0xFF,
++                    0x40800000, 0xFFF, 0x40800100, 0xFFF, 0x40800200, 0xFFF,
+                     0x43010000, 0xFF,0x40400000, 0x1, 0x42C10000, 0x1, 0x43430100, 0x1FC8,
+                     0x43430000, 0x1FC8, 0x43400000, 0xFFFF, 0x4281C000, 2000" />
+ 
+@@ -144,7 +144,7 @@
+        <Config
+            Id="0x00001082" Type="2" Enable="true" Timeout="400" Target="yupik"
+            Resources="0x40C00000, 0x1, 0x40804000, 0xFFF, 0x40804100, 0xFFF, 0x40804200, 0xFFF,
+-                    0x40800000, 1324, 0x40800100, 1324, 0x40800200, 1766, 0x43018000, 0xFF,
++                    0x40800000, 1324, 0x40800100, 1324, 0x40800200, 1766,
+                     0x43010000, 0xFF,0x40400000, 0x1, 0x42C10000, 0x1, 0x43430100, 0x1FC8,
+                     0x43430000, 0x1FC8, 0x43400000, 0xFFFF, 0x4281C000, 2000" />
+ 
+diff --git a/proprietary/vendor/etc/perf/targetresourceconfigs.xml b/proprietary/vendor/etc/perf/targetresourceconfigs.xml
+index f27e330..30b28ca 100644
+--- a/proprietary/vendor/etc/perf/targetresourceconfigs.xml
++++ b/proprietary/vendor/etc/perf/targetresourceconfigs.xml
+@@ -100,6 +100,8 @@ as anyway perflock calls of these resources would fail. -->
+         <Config MajorValue="0xC" MinorValue="0x3" Supported="no" Target="yupik" />
+         <Config MajorValue="0xC" MinorValue="0xA" Supported="no" Target="yupik" /> <!-- cpubw_hmon_low_power_ceil_mbps -->
+         <Config MajorValue="0xC" MinorValue="0xB" Supported="no" Target="yupik" /> <!-- cpubw_hmon_low_power_io_percent -->
++        <Config MajorValue="0xB" MinorValue="0x1" Supported="no" Target="yupik" /> <!-- irq_balancer -->
++        <Config MajorValue="0xC" MinorValue="0x6" Supported="no" Target="yupik" /> <!-- cpu-llcc-ddr-bw max_freq -->
+ 
+         <Config MajorValue="0xD" MinorValue="0x0" Node="/sys/class/devfreq/18590100.qcom,cpu%d-cpu-l3-lat/min_freq" />
+         <Config MajorValue="0xD" MinorValue="0x1" Node="/sys/class/devfreq/18590100.qcom,cpu0-cpu-l3-lat/mem_latency/ratio_ceil" />
+diff --git a/sm8350-common-vendor.mk b/sm8350-common-vendor.mk
+index 40726c8..33a5799 100644
+--- a/sm8350-common-vendor.mk
++++ b/sm8350-common-vendor.mk
+@@ -537,8 +537,6 @@ PRODUCT_PACKAGES += \
+     IWlanService \
+     SoterService \
+     TimeService \
+-    HotwordEnrollmentOKGoogleHEXAGON_WIDEBAND \
+-    HotwordEnrollmentXGoogleHEXAGON_WIDEBAND \
+     PowerOffAlarm \
+     QtiTelephonyService \
+     WfdService \
