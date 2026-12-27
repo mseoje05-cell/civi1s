@@ -1,0 +1,262 @@
+Report the two volumes mounted on "/" (SystemOS, MNT_UNION, over the root volume) as one: stat, statfs, getfsstat and
+getattrlist give the upper volume's number for a file of either.
+
+LaunchServices records the volume of an app by "/" and looks up the app that contains an extension by the extension's own
+path. The numbers differed, so all 487 extensions of the system apps were recorded with no app, and pkd refused them:
+photo picker, battery widget, share sheet, Messages apps. From UniXNU-fuxi's fuxi-union-one-volume.patch.
+
+A file of the root volume has the upper volume's number but not its MNT_UNION: with that, opendir() reads a directory the way of
+a union, and configd found none of its plug-ins (no InterfaceNamer: wifid, and with it Settings' Wi-Fi page, waited for ever).
+
+--- a/bsd/vfs/vfs_attrlist.c
++++ b/bsd/vfs/vfs_attrlist.c
+@@ -58,6 +58,9 @@
+ #endif
+ 
+ #define ATTR_TIME_SIZE  -1
++
++extern mount_t native_union_identity(mount_t mp);
++extern bool native_is_union_root(mount_t mp);
+ 
+ static int readdirattr(vnode_t, struct fd_vn_data *, uio_t, struct attrlist *,
+     uint64_t, int *, int *, vfs_context_t ctx) __attribute__((noinline));
+@@ -963,7 +966,7 @@
+ 	VATTR_INIT(&va);
+ 	VFSATTR_INIT(&vs);
+ 	vs.f_vol_name = NULL;
+-	mnt = vp->v_mount;
++	mnt = native_union_identity(vp->v_mount);
+ 
+ 
+ 	/* Check for special packing semantics */
+@@ -1489,7 +1492,11 @@
+ 		ab.actual.volattr |= ATTR_VOL_NAME;
+ 	}
+ 	if (alp->volattr & ATTR_VOL_MOUNTFLAGS) {
+-		ATTR_PACK_CAST(&ab, uint32_t, mnt->mnt_flag);
++		uint32_t mflags = mnt->mnt_flag;
++		if (native_is_union_root(mnt)) {
++			mflags |= MNT_ROOTFS;
++		}
++		ATTR_PACK_CAST(&ab, uint32_t, mflags);
+ 		ab.actual.volattr |= ATTR_VOL_MOUNTFLAGS;
+ 	}
+ 	if (alp->volattr & ATTR_VOL_MOUNTEDDEVICE) {
+@@ -1667,14 +1674,18 @@
+ 	if (alp->commonattr & ATTR_CMN_DEVID) {
+ 		if (mp) { /* caller needs real devid */
+ 			ATTR_PACK4((*abp),
+-			    mp->mnt_vfsstat.f_fsid.val[0]);
++			    native_union_identity(mp)->mnt_vfsstat.f_fsid.val[0]);
+ 			abp->actual.commonattr |= ATTR_CMN_DEVID;
++		} else if (vp && native_union_identity(vp->v_mount) != vp->v_mount) {
++			uint32_t native_rd = (uint32_t)native_union_identity(vp->v_mount)->mnt_vfsstat.f_fsid.val[0];
++			ATTR_PACK4((*abp), native_rd);
++			abp->actual.commonattr |= ATTR_CMN_DEVID;
+ 		} else if (VATTR_IS_ACTIVE(vap, va_fsid) && VATTR_IS_SUPPORTED(vap, va_fsid)) {
+ 			ATTR_PACK4((*abp), vap->va_fsid);
+ 			abp->actual.commonattr |= ATTR_CMN_DEVID;
+ 		} else if (vp) {
+ 			ATTR_PACK4((*abp),
+-			    vp->v_mount->mnt_vfsstat.f_fsid.val[0]);
++			    native_union_identity(vp->v_mount)->mnt_vfsstat.f_fsid.val[0]);
+ 			abp->actual.commonattr |= ATTR_CMN_DEVID;
+ 		} else if (VATTR_IS_SUPPORTED(vap, va_devid)) {
+ 			ATTR_PACK4((*abp), vap->va_devid);
+@@ -1686,14 +1697,18 @@
+ 	if (alp->commonattr & ATTR_CMN_FSID) {
+ 		if (mp) { /* caller needs real fsid */
+ 			ATTR_PACK8((*abp),
+-			    mp->mnt_vfsstat.f_fsid);
++			    native_union_identity(mp)->mnt_vfsstat.f_fsid);
+ 			abp->actual.commonattr |= ATTR_CMN_FSID;
++		} else if (vp && native_union_identity(vp->v_mount) != vp->v_mount) {
++			fsid_t native_rf = native_union_identity(vp->v_mount)->mnt_vfsstat.f_fsid;
++			ATTR_PACK8((*abp), native_rf);
++			abp->actual.commonattr |= ATTR_CMN_FSID;
+ 		} else if (VATTR_IS_SUPPORTED(vap, va_fsid64)) {
+ 			ATTR_PACK8((*abp), vap->va_fsid64);
+ 			abp->actual.commonattr |= ATTR_CMN_FSID;
+ 		} else if (vp) {
+ 			ATTR_PACK8((*abp),
+-			    vp->v_mount->mnt_vfsstat.f_fsid);
++			    native_union_identity(vp->v_mount)->mnt_vfsstat.f_fsid);
+ 			abp->actual.commonattr |= ATTR_CMN_FSID;
+ 		} else if (!return_valid || pack_invalid) {
+ 			fsid_t fsid = {{0}};
+--- a/bsd/vfs/vfs_subr.c
++++ b/bsd/vfs/vfs_subr.c
+@@ -13153,3 +13153,27 @@
+ }
+ 
+ #endif /* CONFIG_FILE_LEASES */
++
++/*
++ * "/" is two mounted volumes: SystemOS (MNT_UNION) over the root volume. Both are reported as the upper one, so a file under
++ * /Applications has the volume number that "/" has: LaunchServices found no app for 487 app extensions without this.
++ */
++mount_t
++native_union_identity(mount_t mp)
++{
++	mount_t top = rootvnode != NULLVP ? rootvnode->v_mount : NULL;
++
++	if (mp != NULL && top != NULL && top != mp && (top->mnt_flag & MNT_UNION) && (mp->mnt_flag & MNT_ROOTFS) &&
++	    top->mnt_vnodecovered != NULLVP && top->mnt_vnodecovered->v_mount == mp) {
++		return top;
++	}
++	return mp;
++}
++
++bool
++native_is_union_root(mount_t mp)
++{
++	return mp != NULL && (mp->mnt_flag & MNT_UNION) && mp->mnt_vnodecovered != NULLVP &&
++	       (mp->mnt_vnodecovered->v_flag & VROOT) && mp->mnt_vnodecovered->v_mount != NULL &&
++	       (mp->mnt_vnodecovered->v_mount->mnt_flag & MNT_ROOTFS);
++}
+--- a/bsd/vfs/vfs_syscalls.c
++++ b/bsd/vfs/vfs_syscalls.c
+@@ -3492,6 +3492,9 @@
+  *	vfs_update_vfsstat:???
+  *	munge_statfs:EFAULT
+  */
++extern mount_t native_union_identity(mount_t mp);
++extern bool native_is_union_root(mount_t mp);
++
+ /* ARGSUSED */
+ int
+ statfs(proc_t p, struct statfs_args *uap, __unused int32_t *retval)
+@@ -3509,7 +3512,7 @@
+ 		return error;
+ 	}
+ 	vp = nd.ni_vp;
+-	mp = vp->v_mount;
++	mp = native_union_identity(vp->v_mount);
+ 	nameidone(&nd);
+ 
+ 	error = statfs_internal(p, mp, uap->buf);
+@@ -3538,7 +3541,7 @@
+ 
+ 	AUDIT_ARG(vnpath_withref, vp, ARG_VNODE1);
+ 
+-	mp = vp->v_mount;
++	mp = native_union_identity(vp->v_mount);
+ 	if (!mp) {
+ 		error = EBADF;
+ 		goto out_vnode;
+@@ -3575,6 +3578,9 @@
+ 	sfs->f_owner = vsfs->f_owner;
+ 	sfs->f_type = mp->mnt_vtable->vfc_typenum;
+ 	sfs->f_flags = mp->mnt_flag & MNT_VISFLAGMASK;
++	if (native_is_union_root(mp)) {
++		sfs->f_flags |= MNT_ROOTFS;
++	}
+ 	sfs->f_fssubtype = vsfs->f_fssubtype;
+ 	sfs->f_flags_ext = 0;
+ 	if (mp->mnt_kern_flag & MNTK_SYSTEMDATA) {
+@@ -3616,7 +3622,7 @@
+ 		goto out;
+ 	}
+ 	vp = ndp->ni_vp;
+-	mp = vp->v_mount;
++	mp = native_union_identity(vp->v_mount);
+ 	nameidone(ndp);
+ 
+ #if CONFIG_MACF
+@@ -3635,6 +3641,9 @@
+ 
+ 	sfsp = &__nameidata_statfs64->sfs;
+ 	vfs_get_statfs64(mp, sfsp);
++	if (mp != vp->v_mount) {
++		sfsp->f_flags &= ~MNT_UNION;    /* the number only: opendir() reads a union's directory in another way */
++	}
+ 	if ((mp->mnt_kern_flag & MNTK_SYSTEMDATA) &&
+ 	    (p->p_vfs_iopolicy & P_VFS_IOPOLICY_STATFS_NO_DATA_VOLUME)) {
+ 		/* This process does not want to see a seperate data volume mountpoint */
+@@ -3674,7 +3683,7 @@
+ 
+ 	AUDIT_ARG(vnpath_withref, vp, ARG_VNODE1);
+ 
+-	mp = vp->v_mount;
++	mp = native_union_identity(vp->v_mount);
+ 	if (!mp) {
+ 		error = EBADF;
+ 		goto out;
+@@ -3692,6 +3701,9 @@
+ 	}
+ 
+ 	vfs_get_statfs64(mp, &sfs);
++	if (mp != vp->v_mount) {
++		sfs.f_flags &= ~MNT_UNION;
++	}
+ 	if ((mp->mnt_kern_flag & MNTK_SYSTEMDATA) &&
+ 	    (p->p_vfs_iopolicy & P_VFS_IOPOLICY_STATFS_NO_DATA_VOLUME)) {
+ 		/* This process does not want to see a seperate data volume mountpoint */
+@@ -3724,6 +3736,10 @@
+ 	int error, my_size;
+ 	vfs_context_t ctx = vfs_context_current();
+ 
++	/* The root volume under the SystemOS union is reported as the union. */
++	if (native_union_identity(mp) != mp) {
++		return VFS_RETURNED;
++	}
+ 	if (fstp->sfsp && fstp->count < fstp->maxcount) {
+ #if CONFIG_MACF
+ 		error = mac_mount_check_stat(ctx, mp);
+@@ -3907,6 +3923,10 @@
+ 	struct statfs64 sfs;
+ 	int error;
+ 
++	/* The root volume under the SystemOS union is reported as the union. */
++	if (native_union_identity(mp) != mp) {
++		return VFS_RETURNED;
++	}
+ 	if (fstp->sfsp && fstp->count < fstp->maxcount) {
+ #if CONFIG_MACF
+ 		error = mac_mount_check_stat(vfs_context_current(), mp);
+@@ -13793,6 +13813,9 @@
+ 		my_size = copy_size = sizeof(sfs);
+ 		bzero(&sfs, my_size);
+ 		sfs.f_flags = mp->mnt_flag & MNT_VISFLAGMASK;
++		if (native_is_union_root(mp)) {
++			sfs.f_flags |= MNT_ROOTFS;
++		}
+ 		sfs.f_type = (short)mp->mnt_vtable->vfc_typenum;
+ 		sfs.f_reserved1 = (short)sfsp->f_fssubtype;
+ 		sfs.f_bsize = (user64_long_t)sfsp->f_bsize;
+@@ -13819,6 +13842,9 @@
+ 		bzero(&sfs, my_size);
+ 
+ 		sfs.f_flags = mp->mnt_flag & MNT_VISFLAGMASK;
++		if (native_is_union_root(mp)) {
++			sfs.f_flags |= MNT_ROOTFS;
++		}
+ 		sfs.f_type = (short)mp->mnt_vtable->vfc_typenum;
+ 		sfs.f_reserved1 = (short)sfsp->f_fssubtype;
+ 
+--- a/bsd/vfs/vfs_vnops.c
++++ b/bsd/vfs/vfs_vnops.c
+@@ -110,6 +110,7 @@
+ 
+ #include <IOKit/IOBSD.h>
+ #include <libkern/section_keywords.h>
++extern mount_t native_union_identity(mount_t mp);
+ 
+ static int vn_closefile(struct fileglob *fp, vfs_context_t ctx);
+ static int vn_ioctl(struct fileproc *fp, u_long com, caddr_t data,
+@@ -1513,6 +1514,15 @@
+ 	} else {
+ 		sb->st_dev = va.va_fsid;
+ 		sb->st_ino = (ino_t)va.va_fileid;
++	}
++	/* A file of the root volume under the SystemOS union is on the union. */
++	if (native_union_identity(vp->v_mount) != vp->v_mount) {
++		dev_t root_dev = native_union_identity(vp->v_mount)->mnt_vfsstat.f_fsid.val[0];
++		if (isstat64 != 0) {
++			sb64->st_dev = root_dev;
++		} else {
++			sb->st_dev = root_dev;
++		}
+ 	}
+ 	mode = va.va_mode;
+ 	switch (vp->v_type) {

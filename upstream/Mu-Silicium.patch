@@ -1,0 +1,1297 @@
+diff --git a/BootShim/BootShim.S b/BootShim/BootShim.S
+index 4d208553..bf3e794c 100644
+--- a/BootShim/BootShim.S
++++ b/BootShim/BootShim.S
+@@ -7,7 +7,7 @@ _StackBase:
+   .quad FD_BASE         /* Text Offset */
+ 
+ _StackSize:
+-  .quad FD_SIZE         /* Image Size */
++  .quad _Payload - _Head + FD_SIZE         /* Image Size */
+   .quad 0               /* Flags */
+   .quad 0               /* Reserved */
+   .quad 0               /* Reserved */
+@@ -28,6 +28,41 @@ _CopyLoop:
+   stp   x2, x3, [x5], #16
+   subs  x6, x6, #16
+   b.ne  _CopyLoop
++
++  /* An UNXNFAT1 payload may follow the FD. Move it to the reserved "XNU Payload"
++     region and leave magic, base and size in the last page of that region. */
++  movz  x7, #0xF3FF, lsl #16
++  movk  x7, #0xF000
++  str   xzr, [x7]
++  ldr   x2, [x4]
++  movz  x3, #0x4E55
++  movk  x3, #0x4E58, lsl #16
++  movk  x3, #0x4146, lsl #32
++  movk  x3, #0x3154, lsl #48
++  cmp   x2, x3
++  b.ne  _NoPayload
++  adr   x8, _Head
++  ldr   x6, _StackSize  /* Patched by bootimg: shim + FD + payload */
++  add   x6, x6, x8
++  sub   x6, x6, x4      /* Payload Size, page aligned */
++  movz  x5, #0xF000, lsl #16
++  str   x6, [x7, #16]
++  str   x5, [x7, #8]
++
++_PayloadLoop:
++  ldp   x2, x3, [x4], #16
++  stp   x2, x3, [x5], #16
++  subs  x6, x6, #16
++  b.ne  _PayloadLoop
++
++  movz  x3, #0x4E55
++  movk  x3, #0x4E58, lsl #16
++  movk  x3, #0x4452, lsl #32
++  movk  x3, #0x314B, lsl #48
++  str   x3, [x7]
++  dsb   sy
++
++_NoPayload:
+   ldr   x5, =FD_BASE
+ 
+ _Entry:
+diff --git a/Silicon/Qualcomm/KodiakPkg/KodiakPkg.dsc.inc b/Silicon/Qualcomm/KodiakPkg/KodiakPkg.dsc.inc
+index 53c92e17..90377bca 100644
+--- a/Silicon/Qualcomm/KodiakPkg/KodiakPkg.dsc.inc
++++ b/Silicon/Qualcomm/KodiakPkg/KodiakPkg.dsc.inc
+@@ -1,77 +1,77 @@
+-##
+-#  Copyright (c) 2011 - 2022, ARM Limited. All rights reserved.
+-#  Copyright (c) 2014, Linaro Limited. All rights reserved.
+-#  Copyright (c) 2015 - 2020, Intel Corporation. All rights reserved.
+-#  Copyright (c) 2018, Bingxing Wang. All rights reserved.
+-#  Copyright (c) Microsoft Corporation.
+-#
+-#  SPDX-License-Identifier: BSD-2-Clause-Patent
+-##
+-
+-[Defines]
+-  #
+-  # Timer
+-  #
+-  USE_PHYSICAL_TIMER                         = 0
+-
+-  #
+-  # KEP
+-  #
+-  HAS_ACTLR_EL1_UNIMPLEMENTED_ERRATA         = 1
+-  HAS_AMCNTENSET0_EL0_UNIMPLEMENTED_ERRATA   = 0
+-  HAS_GIC_V3_WITHOUT_IRM_FLAG_SUPPORT_ERRATA = 1
+-  HAS_PSCI_MEMPROTECT_FAILING_ERRATA         = 0
+-
+-!include QcomPkg/QcomPkg.dsc.inc
+-
+-[BuildOptions]
+-  *_*_AARCH64_CC_FLAGS = -march=armv8.4-a+crypto+rcpc
+-
+-[PcdsFixedAtBuild]
+-  #
+-  # ACPI
+-  #
+-  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemTableId|0x20204B4149444F4B
+-  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemRevision|0x7325
+-
+-  #
+-  # CPU
+-  #
+-  gArmPlatformTokenSpaceGuid.PcdCoreCount|8
+-  gArmPlatformTokenSpaceGuid.PcdClusterCount|3
+-
+-  #
+-  # GIC
+-  #
+-  gArmTokenSpaceGuid.PcdGicDistributorBase|0x17A00000
+-  gArmTokenSpaceGuid.PcdGicRedistributorsBase|0x17A60000
+-
+-  #
+-  # Shared RFS Area
+-  #
+-  gQcomPkgTokenSpaceGuid.PcdDestinationVmCount|3
+-
+-  #
+-  # SMBIOS
+-  #
+-!if $(SOC_TYPE) == 0
+-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"Snapdragon (TM) 778G @ 2.40 GHz"
+-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorPartNumber|"SM7325"
+-!elseif $(SOC_TYPE) == 1
+-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"Snapdragon (TM) 778G+ @ 2.50 GHz"
+-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorPartNumber|"SM7325-AE"
+-!elseif $(SOC_TYPE) == 2
+-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"Snapdragon (TM) 782G @ 2.70 GHz"
+-  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorPartNumber|"SM7325-AF"
+-!endif
+-
+-[LibraryClasses]
+-  #
+-  # SEC Libraries
+-  #
+-  PlatformSecLib|KodiakPkg/Library/PlatformSecLib/PlatformSecLib.inf
+-
+-  #
+-  # ACPI Libraries
+-  #
+-  AcpiTableUpdateLib|KodiakPkg/Library/AcpiTableUpdateLib/AcpiTableUpdateLib.inf
++##
++#  Copyright (c) 2011 - 2022, ARM Limited. All rights reserved.
++#  Copyright (c) 2014, Linaro Limited. All rights reserved.
++#  Copyright (c) 2015 - 2020, Intel Corporation. All rights reserved.
++#  Copyright (c) 2018, Bingxing Wang. All rights reserved.
++#  Copyright (c) Microsoft Corporation.
++#
++#  SPDX-License-Identifier: BSD-2-Clause-Patent
++##
++
++[Defines]
++  #
++  # Timer
++  #
++  USE_PHYSICAL_TIMER                         = 0
++
++  #
++  # KEP
++  #
++  HAS_ACTLR_EL1_UNIMPLEMENTED_ERRATA         = 1
++  HAS_AMCNTENSET0_EL0_UNIMPLEMENTED_ERRATA   = 0
++  HAS_GIC_V3_WITHOUT_IRM_FLAG_SUPPORT_ERRATA = 1
++  HAS_PSCI_MEMPROTECT_FAILING_ERRATA         = 0
++
++!include QcomPkg/QcomPkg.dsc.inc
++
++[BuildOptions]
++  *_*_AARCH64_CC_FLAGS = -march=armv8.4-a+crypto+rcpc+nopauth
++
++[PcdsFixedAtBuild]
++  #
++  # ACPI
++  #
++  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemTableId|0x20204B4149444F4B
++  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemRevision|0x7325
++
++  #
++  # CPU
++  #
++  gArmPlatformTokenSpaceGuid.PcdCoreCount|8
++  gArmPlatformTokenSpaceGuid.PcdClusterCount|3
++
++  #
++  # GIC
++  #
++  gArmTokenSpaceGuid.PcdGicDistributorBase|0x17A00000
++  gArmTokenSpaceGuid.PcdGicRedistributorsBase|0x17A60000
++
++  #
++  # Shared RFS Area
++  #
++  gQcomPkgTokenSpaceGuid.PcdDestinationVmCount|3
++
++  #
++  # SMBIOS
++  #
++!if $(SOC_TYPE) == 0
++  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"Snapdragon (TM) 778G @ 2.40 GHz"
++  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorPartNumber|"SM7325"
++!elseif $(SOC_TYPE) == 1
++  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"Snapdragon (TM) 778G+ @ 2.50 GHz"
++  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorPartNumber|"SM7325-AE"
++!elseif $(SOC_TYPE) == 2
++  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel|"Snapdragon (TM) 782G @ 2.70 GHz"
++  gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorPartNumber|"SM7325-AF"
++!endif
++
++[LibraryClasses]
++  #
++  # SEC Libraries
++  #
++  PlatformSecLib|KodiakPkg/Library/PlatformSecLib/PlatformSecLib.inf
++
++  #
++  # ACPI Libraries
++  #
++  AcpiTableUpdateLib|KodiakPkg/Library/AcpiTableUpdateLib/AcpiTableUpdateLib.inf
+diff --git a/Platforms/Xiaomi/zijinPkg/DeviceBuild.py b/Platforms/Xiaomi/zijinPkg/DeviceBuild.py
+new file mode 100644
+index 00000000..319630e0
+--- /dev/null
++++ b/Platforms/Xiaomi/zijinPkg/DeviceBuild.py
+@@ -0,0 +1,204 @@
++##
++# Copyright (c) Microsoft Corporation.
++# SPDX-License-Identifier: BSD-2-Clause-Patent
++##
++
++import datetime
++import logging
++import os
++import uuid
++
++from io import StringIO
++from pathlib import Path
++
++from edk2toolext.environment import shell_environment
++from edk2toolext.environment.uefi_build import UefiBuilder
++from edk2toolext.invocables.edk2_platform_build import BuildSettingsManager
++from edk2toolext.invocables.edk2_pr_eval import PrEvalSettingsManager
++from edk2toolext.invocables.edk2_setup import (RequiredSubmodule, SetupSettingsManager)
++from edk2toolext.invocables.edk2_update import UpdateSettingsManager
++from edk2toolext.invocables.edk2_parse import ParseSettingsManager
++from edk2toollib.utility_functions import RunCmd
++
++# ####################################################################################### #
++#                                Common Configuration                                     #
++# ####################################################################################### #
++class CommonPlatform ():
++    PackagesSupported = ("zijinPkg")
++    ArchSupported = ("AARCH64")
++    TargetsSupported = ("DEBUG", "RELEASE")
++    Scopes = ('zijin', 'gcc_aarch64_linux', 'edk2-build')
++    WorkspaceRoot = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
++    PackagesPath = (
++        "Platforms/Xiaomi",
++        "Common/Mu",
++        "Common/Mu_OEM_Sample",
++        "Mu_Basecore",
++        "Silicon/Qualcomm",
++        "Silicon/Silicium",
++        "Silicium-ACPI",
++        "Silicium-ACPI/Platforms/Xiaomi",
++        "Silicium-ACPI/Silicon/Qualcomm"
++    )
++
++# ####################################################################################### #
++#                         Configuration for Update & Setup                                #
++# ####################################################################################### #
++class SettingsManager (UpdateSettingsManager, SetupSettingsManager, PrEvalSettingsManager, ParseSettingsManager):
++
++    def GetPackagesSupported (self):
++        return CommonPlatform.PackagesSupported
++
++    def GetArchitecturesSupported (self):
++        return CommonPlatform.ArchSupported
++
++    def GetTargetsSupported (self):
++        return CommonPlatform.TargetsSupported
++
++    def GetRequiredSubmodules (self):
++        return [
++            RequiredSubmodule ("Binaries", True),
++            RequiredSubmodule ("Common/Mu", True),
++            RequiredSubmodule ("Common/Mu_OEM_Sample", True),
++            RequiredSubmodule ("Mu_Basecore", True),
++            RequiredSubmodule ("Silicium-ACPI", True),
++            RequiredSubmodule ("Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl", True)
++        ]
++
++    def SetArchitectures (self, list_of_requested_architectures):
++        unsupported = set(list_of_requested_architectures) - set(self.GetArchitecturesSupported())
++
++        if (len(unsupported) > 0):
++            errorString = ("Unsupported Architecture Requested: " + " ".join(unsupported))
++            logging.critical (errorString)
++            raise Exception (errorString)
++
++        self.ActualArchitectures = list_of_requested_architectures
++
++    def GetWorkspaceRoot (self):
++        return CommonPlatform.WorkspaceRoot
++
++    def GetActiveScopes (self):
++        return CommonPlatform.Scopes
++
++    def FilterPackagesToTest (self, changedFilesList: list, potentialPackagesList: list) -> list:
++        build_these_packages = []
++        possible_packages = potentialPackagesList.copy ()
++
++        for f in changedFilesList:
++            if "BaseTools" in f:
++                if os.path.splitext(f) not in [".txt", ".md"]:
++                    build_these_packages = possible_packages
++                    break
++
++            if "platform-build-run-steps.yml" in f:
++                build_these_packages = possible_packages
++                break
++
++        return build_these_packages
++
++    def GetPlatformDscAndConfig (self) -> tuple:
++        return ("zijinPkg/zijin.dsc", {})
++
++    def GetName (self):
++        return "zijin"
++
++    def GetPackagesPath (self):
++        return CommonPlatform.PackagesPath
++
++# ####################################################################################### #
++#                         Actual Configuration for Platform Build                         #
++# ####################################################################################### #
++class PlatformBuilder (UefiBuilder, BuildSettingsManager):
++    def __init__ (self):
++        UefiBuilder.__init__ (self)
++
++    def AddCommandLineOptions (self, parserObj):
++        parserObj.add_argument('-a', "--arch", dest="build_arch", type=str, default="AARCH64", help="Optional - CSV of architecture to build. AARCH64 is used for PEI and DXE and is the only valid option for this platform.")
++
++    def RetrieveCommandLineOptions (self, args):
++        if args.build_arch.upper() != "AARCH64":
++            raise Exception("Invalid Arch Specified.  Please see comments in DeviceBuild.py::PlatformBuilder::AddCommandLineOptions")
++
++    def GetWorkspaceRoot (self):
++        return CommonPlatform.WorkspaceRoot
++
++    def GetPackagesPath (self):
++        result = [ shell_environment.GetBuildVars().GetValue("FEATURE_CONFIG_PATH", "") ]
++
++        for a in CommonPlatform.PackagesPath:
++            result.append(a)
++
++        return result
++
++    def GetActiveScopes (self):
++        return CommonPlatform.Scopes
++
++    def GetName (self):
++        return "zijinPkg"
++
++    def GetLoggingLevel (self, loggerType):
++        return logging.INFO
++        return super().GetLoggingLevel(loggerType)
++
++    def SetPlatformEnv (self):
++        logging.debug ("PlatformBuilder SetPlatformEnv")
++
++        self.env.SetValue ("PRODUCT_NAME", "zijin", "Platform Hardcoded")
++        self.env.SetValue ("ACTIVE_PLATFORM", "zijinPkg/zijin.dsc", "Platform Hardcoded")
++        self.env.SetValue ("TARGET_ARCH", "AARCH64", "Platform Hardcoded")
++        self.env.SetValue ("TOOL_CHAIN_TAG", "CLANGPDB", "set default to clangpdb")
++        self.env.SetValue ("EMPTY_DRIVE", "FALSE", "Default to false")
++        self.env.SetValue ("RUN_TESTS", "FALSE", "Default to false")
++        self.env.SetValue ("SHUTDOWN_AFTER_RUN", "FALSE", "Default to false")
++        self.env.SetValue ("BLD_*_BUILDID_STRING", "Unknown", "Default")
++        self.env.SetValue ("BUILDREPORTING", "TRUE", "Enabling build report")
++        self.env.SetValue ("BUILDREPORT_TYPES", "PCD DEPEX FLASH BUILD_FLAGS LIBRARY FIXED_ADDRESS HASH", "Setting build report types")
++        self.env.SetValue ("BLD_*_MEMORY_PROTECTION", "TRUE", "Default")
++        self.env.SetValue ("BLD_*_SHIP_MODE", "FALSE", "Default")
++        self.env.SetValue ("BLD_*_ENABLE_SECUREBOOT", self.env.GetValue("ENABLE_SECUREBOOT"), "Default")
++        self.env.SetValue ("BLD_*_FD_BASE", self.env.GetValue("FD_BASE"), "Default")
++        self.env.SetValue ("BLD_*_FD_SIZE", self.env.GetValue("FD_SIZE"), "Default")
++        self.env.SetValue ("BLD_*_FD_BLOCKS", self.env.GetValue("FD_BLOCKS"), "Default")
++
++        return 0
++
++    def PlatformPreBuild (self):
++        return 0
++
++    def PlatformPostBuild (self):
++        return 0
++
++    def FlashRomImage (self):
++        return 0
++
++if __name__ == "__main__":
++    import argparse
++    import sys
++
++    from edk2toolext.invocables.edk2_platform_build import Edk2PlatformBuild
++    from edk2toolext.invocables.edk2_setup import Edk2PlatformSetup
++    from edk2toolext.invocables.edk2_update import Edk2Update
++
++    SCRIPT_PATH = os.path.relpath (__file__)
++
++    parser = argparse.ArgumentParser (add_help=False)
++
++    parse_group = parser.add_mutually_exclusive_group()
++
++    parse_group.add_argument ("--update", "--UPDATE", action='store_true', help="Invokes stuart_update")
++    parse_group.add_argument ("--setup",  "--SETUP",  action='store_true', help="Invokes stuart_setup")
++
++    args, remaining = parser.parse_known_args()
++
++    new_args = ["stuart", "-c", SCRIPT_PATH]
++    new_args = new_args + remaining
++
++    sys.argv = new_args
++
++    if args.setup:
++        Edk2PlatformSetup().Invoke()
++    elif args.update:
++        Edk2Update().Invoke()
++    else:
++        Edk2PlatformBuild().Invoke()
+diff --git a/Platforms/Xiaomi/zijinPkg/Include/APRIORI.inc b/Platforms/Xiaomi/zijinPkg/Include/APRIORI.inc
+new file mode 100644
+index 00000000..6a84bd60
+--- /dev/null
++++ b/Platforms/Xiaomi/zijinPkg/Include/APRIORI.inc
+@@ -0,0 +1,107 @@
++APRIORI DXE {
++  INF MdeModulePkg/Core/Dxe/DxeMain.inf
++  INF MdeModulePkg/Universal/PCD/Dxe/Pcd.inf
++
++  INF Binaries/zijin/QcomPkg/Drivers/EnvDxe/EnvDxe.inf
++
++  INF MdeModulePkg/Universal/ReportStatusCodeRouter/RuntimeDxe/ReportStatusCodeRouterRuntimeDxe.inf
++  INF MdeModulePkg/Universal/StatusCodeHandler/RuntimeDxe/StatusCodeHandlerRuntimeDxe.inf
++  INF MdeModulePkg/Core/RuntimeDxe/RuntimeDxe.inf
++  INF ArmPkg/Drivers/CpuDxe/CpuDxe.inf
++  INF ArmPkg/Drivers/ArmGicDxe/ArmGicDxe.inf
++  INF EmbeddedPkg/MetronomeDxe/MetronomeDxe.inf
++  INF ArmPkg/Drivers/TimerDxe/TimerDxe.inf
++
++  INF Binaries/zijin/QcomPkg/Drivers/SmemDxe/SmemDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/DALSYSDxe/DALSYSDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/HWIODxe/HWIODxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/ChipInfoDxe/ChipInfoDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/PlatformInfoDxe/PlatformInfoDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/ProjectInfoDxe/ProjectInfoDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/HALIOMMUDxe/HALIOMMUDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/ULogDxe/ULogDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/CmdDbDxe/CmdDbDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/PwrUtilsDxe/PwrUtilsDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/NpaDxe/NpaDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/RpmhDxe/RpmhDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/VcsDxe/VcsDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/ClockDxe/ClockDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/ICBDxe/ICBDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/ShmBridgeDxe/ShmBridgeDxeLA.inf
++  INF Binaries/zijin/QcomPkg/Drivers/TzDxe/ScmDxeLA.inf
++  INF Binaries/zijin/QcomPkg/Drivers/TLMMDxe/TLMMDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/SPMIDxe/SPMIDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/I2CDxe/I2CDxe.inf
++
++  INF MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystemRuntimeDxe.inf
++
++  INF Binaries/zijin/QcomPkg/Drivers/PmicDxe/PmicDxeLa.inf
++
++  INF MdeModulePkg/Universal/Disk/DiskIoDxe/DiskIoDxe.inf
++  INF MdeModulePkg/Universal/Disk/PartitionDxe/PartitionDxe.inf
++  INF MdeModulePkg/Universal/Disk/UnicodeCollation/EnglishDxe/EnglishDxe.inf
++
++  INF Binaries/zijin/QcomPkg/Drivers/SdccDxe/SdccDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/UFSDxe/UFSDxe.inf
++
++  INF FatPkg/EnhancedFatDxe/Fat.inf
++
++  INF Binaries/zijin/QcomPkg/Drivers/TzDxe/TzDxeLA.inf
++
++  INF MdeModulePkg/Universal/Variable/RuntimeDxe/VariableRuntimeDxe.inf
++
++  INF Binaries/zijin/QcomPkg/Drivers/DDRInfoDxe/DDRInfoDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/FeatureEnablerDxe/FeatureEnablerDxe.inf
++
++!if $(USE_CUSTOM_DISPLAY_DRIVER) == 1
++  INF Binaries/zijin/QcomPkg/Drivers/DisplayDxe/DisplayDxe.inf
++!else
++  INF SiliciumPkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
++!endif
++
++  INF Binaries/zijin/QcomPkg/Drivers/PILProxyDxe/PILProxyDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/PILDxe/PILDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/IPCCDxe/IPCCDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/GLinkDxe/GLinkDxe.inf
++!if $(USE_CUSTOM_DISPLAY_DRIVER) == 1
++  INF Binaries/zijin/QcomPkg/Drivers/CPRDxe/CPRDxe.inf
++!endif
++
++  INF MdeModulePkg/Universal/WatchdogTimerDxe/WatchdogTimer.inf
++  INF MdeModulePkg/Universal/SecurityStubDxe/SecurityStubDxe.inf
++  INF EmbeddedPkg/EmbeddedMonotonicCounter/EmbeddedMonotonicCounter.inf
++  INF EmbeddedPkg/RealTimeClockRuntimeDxe/RealTimeClockRuntimeDxe.inf
++  INF MdeModulePkg/Universal/PrintDxe/PrintDxe.inf
++  INF MdeModulePkg/Universal/DevicePathDxe/DevicePathDxe.inf
++  INF MdeModulePkg/Universal/CapsuleRuntimeDxe/CapsuleRuntimeDxe.inf
++  INF MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf
++  INF MdeModulePkg/Universal/BdsDxe/BdsDxe.inf
++
++  INF Binaries/zijin/QcomPkg/Drivers/SPIDxe/SPIDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/PmicGlinkDxe/PmicGlinkDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/UsbPwrCtrlDxe/UsbPwrCtrlDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.inf
++  INF Binaries/zijin/QcomPkg/Drivers/ChargerExDxe/ChargerExDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/UsbfnDwc3Dxe/UsbfnDwc3Dxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/XhciPciEmulationDxe/XhciPciEmulationDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/XhciDxe/XhciDxe.inf
++
++  INF MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBusDxe.inf
++  INF MdeModulePkg/Bus/Usb/UsbKbDxe/UsbKbDxe.inf
++  INF MdeModulePkg/Bus/Usb/UsbMassStorageDxe/UsbMassStorageDxe.inf
++
++  INF Binaries/zijin/QcomPkg/Drivers/UsbMsdDxe/UsbMsdDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/UsbDeviceDxe/UsbDeviceDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/UsbConfigDxe/UsbConfigDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/ButtonsDxe/ButtonsDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/TsensDxe/TsensDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/LimitsDxe/LimitsDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/GpiDxe/GpiDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/UCDxe/UCDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/RNGDxe/RngDxe.inf
++
++  INF EmbeddedPkg/SimpleTextInOutSerial/SimpleTextInOutSerial.inf
++  INF MdeModulePkg/Universal/Console/ConPlatformDxe/ConPlatformDxe.inf
++  INF MdeModulePkg/Universal/Console/ConSplitterDxe/ConSplitterDxe.inf
++  INF MdeModulePkg/Universal/Console/GraphicsConsoleDxe/GraphicsConsoleDxe.inf
++}
+diff --git a/Platforms/Xiaomi/zijinPkg/Include/DXE.inc b/Platforms/Xiaomi/zijinPkg/Include/DXE.inc
+new file mode 100644
+index 00000000..82be9f62
+--- /dev/null
++++ b/Platforms/Xiaomi/zijinPkg/Include/DXE.inc
+@@ -0,0 +1,100 @@
++  INF MdeModulePkg/Core/Dxe/DxeMain.inf
++  INF MdeModulePkg/Universal/PCD/Dxe/Pcd.inf
++
++  INF Binaries/zijin/QcomPkg/Drivers/EnvDxe/EnvDxe.inf
++
++  INF MdeModulePkg/Universal/ReportStatusCodeRouter/RuntimeDxe/ReportStatusCodeRouterRuntimeDxe.inf
++  INF MdeModulePkg/Universal/StatusCodeHandler/RuntimeDxe/StatusCodeHandlerRuntimeDxe.inf
++  INF ArmPkg/Drivers/CpuDxe/CpuDxe.inf
++  INF MdeModulePkg/Core/RuntimeDxe/RuntimeDxe.inf
++  INF MdeModulePkg/Universal/SecurityStubDxe/SecurityStubDxe.inf
++
++  INF Binaries/zijin/QcomPkg/Drivers/ShmBridgeDxe/ShmBridgeDxeLA.inf
++  INF Binaries/zijin/QcomPkg/Drivers/TzDxe/ScmDxeLA.inf
++  INF Binaries/zijin/QcomPkg/Drivers/TzDxe/TzDxeLA.inf
++
++  INF MdeModulePkg/Universal/WatchdogTimerDxe/WatchdogTimer.inf
++  INF MdeModulePkg/Universal/CapsuleRuntimeDxe/CapsuleRuntimeDxe.inf
++  INF MdeModulePkg/Universal/Variable/RuntimeDxe/VariableRuntimeDxe.inf
++  INF EmbeddedPkg/EmbeddedMonotonicCounter/EmbeddedMonotonicCounter.inf
++  INF MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystemRuntimeDxe.inf
++  INF EmbeddedPkg/RealTimeClockRuntimeDxe/RealTimeClockRuntimeDxe.inf
++  INF EmbeddedPkg/MetronomeDxe/MetronomeDxe.inf
++  INF MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf
++  INF ArmPkg/Drivers/ArmGicDxe/ArmGicDxe.inf
++  INF ArmPkg/Drivers/TimerDxe/TimerDxe.inf
++
++  INF Binaries/zijin/QcomPkg/Drivers/ChipInfoDxe/ChipInfoDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/PlatformInfoDxe/PlatformInfoDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/ProjectInfoDxe/ProjectInfoDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/DALSYSDxe/DALSYSDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/HALIOMMUDxe/HALIOMMUDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/HWIODxe/HWIODxe.inf
++
++  INF MdeModulePkg/Universal/DevicePathDxe/DevicePathDxe.inf
++  INF MdeModulePkg/Universal/Disk/DiskIoDxe/DiskIoDxe.inf
++  INF MdeModulePkg/Universal/Disk/PartitionDxe/PartitionDxe.inf
++  INF FatPkg/EnhancedFatDxe/Fat.inf
++  INF MdeModulePkg/Universal/Disk/UnicodeCollation/EnglishDxe/EnglishDxe.inf
++
++  INF Binaries/zijin/QcomPkg/Drivers/ClockDxe/ClockDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/SdccDxe/SdccDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/I2CDxe/I2CDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/SPMIDxe/SPMIDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/TLMMDxe/TLMMDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/PmicDxe/PmicDxeLa.inf
++  INF Binaries/zijin/QcomPkg/Drivers/UFSDxe/UFSDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/CmdDbDxe/CmdDbDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/PwrUtilsDxe/PwrUtilsDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/RpmhDxe/RpmhDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/NpaDxe/NpaDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/ULogDxe/ULogDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/VcsDxe/VcsDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/ICBDxe/ICBDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/SmemDxe/SmemDxe.inf
++  INF MdeModulePkg/Universal/BdsDxe/BdsDxe.inf
++  INF EmbeddedPkg/SimpleTextInOutSerial/SimpleTextInOutSerial.inf
++  INF MdeModulePkg/Universal/PrintDxe/PrintDxe.inf
++  INF MdeModulePkg/Universal/Console/ConPlatformDxe/ConPlatformDxe.inf
++  INF MdeModulePkg/Universal/Console/ConSplitterDxe/ConSplitterDxe.inf
++  INF MdeModulePkg/Universal/Console/GraphicsConsoleDxe/GraphicsConsoleDxe.inf
++
++!if $(USE_CUSTOM_DISPLAY_DRIVER) == 1
++  INF Binaries/zijin/QcomPkg/Drivers/CPRDxe/CPRDxe.inf
++!endif
++  INF Binaries/zijin/QcomPkg/Drivers/GpiDxe/GpiDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/SPIDxe/SPIDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/FeatureEnablerDxe/FeatureEnablerDxe.inf
++
++!if $(USE_CUSTOM_DISPLAY_DRIVER) == 1
++  INF Binaries/zijin/QcomPkg/Drivers/DisplayDxe/DisplayDxe.inf
++!else
++  INF SiliciumPkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
++!endif
++
++  INF Binaries/zijin/QcomPkg/Drivers/ButtonsDxe/ButtonsDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/ChargerExDxe/ChargerExDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/IPCCDxe/IPCCDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/GLinkDxe/GLinkDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/PmicGlinkDxe/PmicGlinkDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.inf
++  INF Binaries/zijin/QcomPkg/Drivers/UsbPwrCtrlDxe/UsbPwrCtrlDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/TsensDxe/TsensDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/LimitsDxe/LimitsDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/DDRInfoDxe/DDRInfoDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/UsbfnDwc3Dxe/UsbfnDwc3Dxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/XhciPciEmulationDxe/XhciPciEmulationDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/XhciDxe/XhciDxe.inf
++
++  INF MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBusDxe.inf
++  INF MdeModulePkg/Bus/Usb/UsbKbDxe/UsbKbDxe.inf
++  INF MdeModulePkg/Bus/Usb/UsbMassStorageDxe/UsbMassStorageDxe.inf
++
++  INF Binaries/zijin/QcomPkg/Drivers/UsbMsdDxe/UsbMsdDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/UsbDeviceDxe/UsbDeviceDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/UsbConfigDxe/UsbConfigDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/UsbInitDxe/UsbInitDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/UCDxe/UCDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/RNGDxe/RngDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/PILDxe/PILDxe.inf
++  INF Binaries/zijin/QcomPkg/Drivers/PILProxyDxe/PILProxyDxe.inf
+diff --git a/Platforms/Xiaomi/zijinPkg/Include/RAW.inc b/Platforms/Xiaomi/zijinPkg/Include/RAW.inc
+new file mode 100644
+index 00000000..6ee91344
+--- /dev/null
++++ b/Platforms/Xiaomi/zijinPkg/Include/RAW.inc
+@@ -0,0 +1,166 @@
++  FILE FREEFORM = A1E235DE-E825-4591-9623-C43175811826 {
++    SECTION UI = "SecParti.cfg"
++    SECTION RAW = Binaries/zijin/RawFiles/SecParti.cfg
++  }
++
++  FILE FREEFORM = 21E9BDD9-6C3F-4F10-84A5-BBEC322741F1 {
++    SECTION UI = "uefipil.cfg"
++    SECTION RAW = Binaries/zijin/RawFiles/uefipil.cfg
++  }
++
++!if $(USE_CUSTOM_DISPLAY_DRIVER) == 1
++  FILE FREEFORM = 8CAE2C55-FC5A-410B-812B-8CA22F572F36 {
++    SECTION UI = "Panel_truly_wqxga_dsc_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_truly_wqxga_dsc_cmd.xml
++  }
++
++  FILE FREEFORM = 13AC9DC9-0092-4374-AE1A-06FF35950FD0 {
++    SECTION UI = "Panel_truly_wqxga_dsc_vid.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_truly_wqxga_dsc_vid.xml
++  }
++
++  FILE FREEFORM = FC6315F9-F8FE-4222-A1E3-226DF55D7592 {
++    SECTION UI = "Panel_truly_wqxga_dual_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_truly_wqxga_dual_cmd.xml
++  }
++
++  FILE FREEFORM = 95E7B040-26A2-4511-9ABB-1D95D6DA7082 {
++    SECTION UI = "Panel_truly_wqxga_dual_vid.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_truly_wqxga_dual_vid.xml
++  }
++
++  FILE FREEFORM = 8BC595B7-391A-4A9A-8256-5B9983B30392 {
++    SECTION UI = "Panel_sharp_4k_dsc_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_sharp_4k_dsc_cmd.xml
++  }
++
++  FILE FREEFORM = 19B58ACD-B1F8-4078-B9A5-A33584B680E2 {
++    SECTION UI = "Panel_sharp_4k_dsc_vid.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_sharp_4k_dsc_vid.xml
++  }
++
++  FILE FREEFORM = 9601EEEE-A8A3-4830-9C1B-EEB7440F566C {
++    SECTION UI = "Panel_K9D_36_02_0a_amoled_dsc_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_K9D_36_02_0a_amoled_dsc_cmd.xml
++  }
++
++  FILE FREEFORM = DD66FE9B-CE71-40B7-AC3A-F3F950ABAF5F {
++    SECTION UI = "Panel_K9D_42_0d_0b_amoled_dsc_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_K9D_42_0d_0b_amoled_dsc_cmd.xml
++  }
++
++  FILE FREEFORM = 1D790C01-DC9F-4C53-ABC3-4C9DE4AC4B9D {
++    SECTION UI = "Panel_K9B_42_02_0a_amoled_dsc_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_K9B_42_02_0a_amoled_dsc_cmd.xml
++  }
++
++  FILE FREEFORM = 246C6105-BF46-4953-821A-C4C873781780 {
++    SECTION UI = "Panel_K9E_42_02_0a_amoled_dsc_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_K9E_42_02_0a_amoled_dsc_cmd.xml
++  }
++
++  FILE FREEFORM = 2E058E2E-1C30-415A-8A49-BBE517DE73A3 {
++    SECTION UI = "Panel_K9E_35_02_0b_amoled_dsc_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_K9E_35_02_0b_amoled_dsc_cmd.xml
++  }
++
++  FILE FREEFORM = 7372316C-C2E9-414F-B7FA-1884ABB80830 {
++    SECTION UI = "Panel_L9_42_02_0a_amoled_dsc_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_L9_42_02_0a_amoled_dsc_cmd.xml
++  }
++
++  FILE FREEFORM = 8397BAC4-FE69-11EC-9F40-23333AA31BF8 {
++    SECTION UI = "Panel_M20_36_02_0a_amoled_dsc_vid.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_M20_36_02_0a_amoled_dsc_vid.xml
++  }
++
++  FILE FREEFORM = 6546055D-AD36-48A9-9F8D-B3CA2E895D4A {
++    SECTION UI = "Panel_M20_42_0d_0b_amoled_dsc_vid.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_M20_42_0d_0b_amoled_dsc_vid.xml
++  }
++
++  FILE FREEFORM = 76D0C92F-FF79-4800-919E-B6CE7695F269 {
++    SECTION UI = "Panel_L9_36_02_0b_amoled_dsc_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_L9_36_02_0b_amoled_dsc_cmd.xml
++  }
++
++  FILE FREEFORM = 62AD1E9F-7964-42F1-BF31-01AD9A71EB53 {
++    SECTION UI = "Panel_primary_sim_vdo.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_primary_sim_vdo.xml
++  }
++
++  FILE FREEFORM = 0AE323D6-2EBE-11E8-8349-9BA636A0D80C {
++    SECTION UI = "Panel_sharp_1080p_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_sharp_1080p_cmd.xml
++  }
++
++  FILE FREEFORM = 87273B42-311D-11E8-9324-DFB2DADFC3D1 {
++    SECTION UI = "Panel_truly_1080p_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_truly_1080p_cmd.xml
++  }
++
++  FILE FREEFORM = BAFD3200-311D-11E8-8651-0FB3CACF38FB {
++    SECTION UI = "Panel_truly_1080p_vid.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_truly_1080p_vid.xml
++  }
++
++  FILE FREEFORM = 88CA5ABF-D0AC-4093-A68C-0CFAE1EF9635 {
++    SECTION UI = "Panel_boe_amoled_wqhd_dsc_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_boe_amoled_wqhd_dsc_cmd.xml
++  }
++
++  FILE FREEFORM = 6523A5C9-91CB-45C0-A2DC-25997CF23369 {
++    SECTION UI = "Panel_boe_amoled_wqhd_dsc_vid.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_boe_amoled_wqhd_dsc_vid.xml
++  }
++
++  FILE FREEFORM = D7170685-5965-4B44-9305-37CDB199B9BE {
++    SECTION UI = "Panel_boe_amoled_fhd_dsc_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_boe_amoled_fhd_dsc_cmd.xml
++  }
++
++  FILE FREEFORM = 8F276EE4-E75E-4C3B-8BCC-C37771E26478 {
++    SECTION UI = "Panel_nt36860_wqhd_dsc_cmd.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_nt36860_wqhd_dsc_cmd.xml
++  }
++
++  FILE FREEFORM = 6F2D4884-D8A0-11E9-AF7A-D77B1FE990EC {
++    SECTION UI = "Panel_nt36860_wqhd_dsc_vid.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_nt36860_wqhd_dsc_vid.xml
++  }
++
++  FILE FREEFORM = D7170685-5965-4B44-9305-37CDB199B9BF {
++    SECTION UI = "Panel_nt36672e_fhd_plus_60hz_vid.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_nt36672e_fhd_plus_60hz_vid.xml
++  }
++
++  FILE FREEFORM = 8F276EE4-E75E-4C3B-8BCC-C37771E26479 {
++    SECTION UI = "Panel_nt36672e_fhd_plus_120hz_vid.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_nt36672e_fhd_plus_120hz_vid.xml
++  }
++
++  FILE FREEFORM = 6F2D4884-D8A0-11E9-AF7A-D77B1FE990ED {
++    SECTION UI = "Panel_nt36672e_fhd_plus_144hz_vid.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_nt36672e_fhd_plus_144hz_vid.xml
++  }
++
++  FILE FREEFORM = 9874B60A-6B80-4D76-8EEB-7862C780EC03 {
++    SECTION UI = "Panel_r66451_144hz_fhd_plus_dsc_cmd_cphy.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_r66451_144hz_fhd_plus_dsc_cmd_cphy.xml
++  }
++
++  FILE FREEFORM = 0256CEAF-99CF-49F4-A9C8-D9F1755A5E6C {
++    SECTION UI = "Panel_r66451_120hz_fhd_plus_dsc_cmd_cphy.xml"
++    SECTION RAW = Binaries/zijin/RawFiles/Panel_r66451_120hz_fhd_plus_dsc_cmd_cphy.xml
++  }
++!endif
++
++  FILE FREEFORM = 45FE4B7C-150C-45DA-A021-4BEB2048EC6F {
++    SECTION UI = "QcomChargerCfg.cfg"
++    SECTION RAW = Binaries/zijin/RawFiles/QcomChargerCfg.cfg
++  }
++
++  FILE FREEFORM = F780C779-DD7C-47CD-BD1A-5EB414C51704 {
++    SECTION UI = "BATTERY.PROVISION"
++    SECTION RAW = Binaries/zijin/RawFiles/BATTERY.PROVISION
++  }
+diff --git a/Platforms/Xiaomi/zijinPkg/Library/ConfigurationMapLib/ConfigurationMapLib.c b/Platforms/Xiaomi/zijinPkg/Library/ConfigurationMapLib/ConfigurationMapLib.c
+new file mode 100644
+index 00000000..f8a00613
+--- /dev/null
++++ b/Platforms/Xiaomi/zijinPkg/Library/ConfigurationMapLib/ConfigurationMapLib.c
+@@ -0,0 +1,57 @@
++#include <Library/ConfigurationMapLib.h>
++
++STATIC
++EFI_CONFIGURATION_ENTRY_DESCRIPTOR
++gConfigurationDescriptor[] = {
++  // Configuration Map
++  {"NumCpusFuseAddr", 0x5C04C},
++  {"EnableShell", 0x1},
++  {"InitialPagePoolCount", 0x700},
++  {"SharedIMEMBaseAddr", 0x146AA000},
++  {"DloadCookieAddr", 0x01FD3000},
++  {"DloadCookieValue", 0x10},
++  {"NumCpus", 8},
++  {"NumActiveCores", 8},
++  {"MaxLogFileSize", 0x400000},
++  {"UefiMemUseThreshold", 0xE1},
++  {"USBHS1_Config", 0x0},
++  {"UsbFnIoRevNum", 0x00010001},
++  {"PwrBtnShutdownFlag", 0x0},
++  {"Sdc1GpioConfigOn", 0x1E92},
++  {"Sdc2GpioConfigOn", 0x1E92},
++  {"Sdc1GpioConfigOff", 0xA00},
++  {"Sdc2GpioConfigOff", 0xA00},
++  {"EnableSDHCSwitch", 0x1},
++  {"EnableUfsIOC", 1},
++  {"UfsSmmuConfigForOtherBootDev", 1},
++  {"UEFIExitUfsSSURequired", 1},
++  {"SecurityFlag", 0xC4},
++  {"DetectRetailUserAttentionHotkey", 0x00},
++  {"DetectRetailUserAttentionHotkeyCode", 0x17},
++  {"EnableOEMSetupAppInRetail", 0x0},
++  {"EnableLogFsSyncInRetail", 0x0},
++  {"ShmBridgememSize", 0xA00000},
++  {"EnableMultiThreading", 1},
++  {"MaxCoreCnt", 8},
++  {"EarlyInitCoreCnt", 2},
++  {"EnableUefiSecAppDebugLogDump", 0x0},
++  {"AllowNonPersistentVarsInRetail", 0x1},
++  {"EnableDisplayThread", 0x0},
++  {"EnableDisplayImageFv", 0x1},
++  {"DDRInfoNotifyFlag", 0x0},
++  {"EnableVariablePolicyEngine", 0},
++  {"EnableACPIFallback", 0x0},
++  {"EnableMultiCoreFvDecompression", 1},
++  {"EUDEnableAddr", 0x88E2000},
++  {"MinidumpTALoadingCfg", 0x0}
++};
++
++VOID
++GetConfigurationMap (
++  OUT EFI_CONFIGURATION_ENTRY_DESCRIPTOR **ConfigurationDescriptor,
++  OUT UINT8                               *ConfigurationDescriptorCount)
++{
++  // Pass Data
++  *ConfigurationDescriptor      = gConfigurationDescriptor;
++  *ConfigurationDescriptorCount = ARRAY_SIZE (gConfigurationDescriptor);
++}
+diff --git a/Platforms/Xiaomi/zijinPkg/Library/ConfigurationMapLib/ConfigurationMapLib.inf b/Platforms/Xiaomi/zijinPkg/Library/ConfigurationMapLib/ConfigurationMapLib.inf
+new file mode 100644
+index 00000000..780dbd42
+--- /dev/null
++++ b/Platforms/Xiaomi/zijinPkg/Library/ConfigurationMapLib/ConfigurationMapLib.inf
+@@ -0,0 +1,14 @@
++[Defines]
++  INF_VERSION                    = 0x00010005
++  BASE_NAME                      = ConfigurationMapLib
++  FILE_GUID                      = 5F4798D0-24A3-4519-B4D5-AEE08C3EAAB3
++  MODULE_TYPE                    = BASE
++  VERSION_STRING                 = 1.0
++  LIBRARY_CLASS                  = ConfigurationMapLib
++
++[Sources]
++  ConfigurationMapLib.c
++
++[Packages]
++  MdePkg/MdePkg.dec
++  QcomPkg/QcomPkg.dec
+diff --git a/Platforms/Xiaomi/zijinPkg/Library/MemoryMapLib/MemoryMapLib.c b/Platforms/Xiaomi/zijinPkg/Library/MemoryMapLib/MemoryMapLib.c
+new file mode 100644
+index 00000000..b902cd46
+--- /dev/null
++++ b/Platforms/Xiaomi/zijinPkg/Library/MemoryMapLib/MemoryMapLib.c
+@@ -0,0 +1,78 @@
++#include <Library/MemoryMapLib.h>
++
++STATIC
++EFI_MEMORY_REGION_DESCRIPTOR
++gMemoryDescriptor[] = {
++  // Name, Address, Length, HobOption, ResourceType, ResourceAttribute, MemoryType, ArmAttribute
++
++  // DDR Regions
++  {"HYP",               0x80000000, 0x00600000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
++  {"AOP CMD",           0x80600000, 0x00260000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"AOP CMD DB",        0x80860000, 0x00020000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"Reserved",          0x80880000, 0x00004000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"XBL Log Buffer",    0x80884000, 0x00010000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
++  {"GPU PRR",           0x80894000, 0x00001000, AddMem, MEM_RES, WRITE_COMBINEABLE, Reserv, UNCACHED_UNBUFFERED_XN },
++  {"TPMControl",        0x808A4000, 0x00010000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"APSS",              0x808FF000, 0x00001000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
++  {"SMEM",              0x80900000, 0x00200000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"CPUCP",             0x80B00000, 0x00100000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"WLAN FW",           0x80C00000, 0x00C00000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"CDSP Secure Heap",  0x81800000, 0x01E00000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"Sched Heap",        0x83600000, 0x00400000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
++  {"PIL Reserved",      0x85300000, 0x19300000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"FV Region",         0x9F800000, 0x00200000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
++  {"ABOOT FV",          0x9FA00000, 0x00200000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
++  {"FD Reserved",       0x9FC00000, 0x00100000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
++  {"UEFI FD",           0x9FD00000, 0x00200000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
++  {"SEC Heap",          0x9FF00000, 0x0008C000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
++  {"MMU PageTables",    0x9FF8D000, 0x00003000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
++  {"UEFI Stack",        0x9FF90000, 0x00040000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK_XN},
++  {"Log Buffer",        0x9FFF7000, 0x00008000, AddMem, SYS_MEM, SYS_MEM_CAP, RtData, WRITE_BACK_XN},
++  {"Info Blk",          0x9FFFF000, 0x00001000, AddMem, SYS_MEM, SYS_MEM_CAP, RtData, WRITE_BACK_XN},
++  {"USB UCSI Temp",     0xA0000000, 0x00002000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"MPSS_EFS",          0xA0800000, 0x00300000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"HYP RESERVED",      0xB0000000, 0x09700000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
++  {"Reserv",            0xC0000000, 0x00100000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"TAGS",              0xC0100000, 0x01200000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"QTEE",              0xC1300000, 0x00500000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"TZApps Reserved",   0xC1800000, 0x05000000, HobOnlyNoCacheSetting, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"ADSP RPC",          0xC6800000, 0x00500000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"DXE Heap",          0xC6D00000, 0x07800000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
++  {"TGCM",              0xCE500000, 0x01400000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, UNCACHED_UNBUFFERED_XN},
++  {"Guest VM",          0xD0000000, 0x10000000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
++  {"DBI Dump",          0xE0000000, 0x00F00000, NoHob,  MMAP_IO, INITIALIZED, Conv,   UNCACHED_UNBUFFERED_XN},
++  {"Display Reserved",  0xE1000000, 0x02400000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_THROUGH_XN},
++  {"APSS Ext",          0xE3400000, 0x01700000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK_XN},
++  {"XNU Payload",       0xF0000000, 0x04000000, AddMem, SYS_MEM, SYS_MEM_CAP, Reserv, WRITE_BACK_XN},
++
++  // Other Memory Regions
++  {"IMEM Base",         0x14680000, 0x0002B000, NoHob,  MMAP_IO, INITIALIZED, Conv,   NS_DEVICE},
++  {"IMEM Cookie Base",  0x146AA000, 0x00001000, AddDev, MMAP_IO, INITIALIZED, Conv,   NS_DEVICE},
++
++  // Register Regions
++  {"IPC_ROUTER_TOP",    0x00400000, 0x00100000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
++  {"SECURITY CONTROL",  0x00780000, 0x00010000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
++  {"PERIPH_SS_SDC1",    0x007C0000, 0x00100000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
++  {"QUP",               0x00900000, 0x00200000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
++  {"PRNG_CFG_PRNG",     0x010D0000, 0x00010000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
++  {"PCIE_1_AHB",        0x01C08000, 0x00008000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
++  {"CRYPTO0 CRYPTO",    0x01DC0000, 0x00040000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
++  {"TCSR_TCSR_REGS",    0x01FC0000, 0x00030000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
++  {"PERIPH_SS",         0x08800000, 0x00200000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
++  {"USB",               0x0A600000, 0x04000000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
++  {"AOSS",              0x0B000000, 0x04000000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
++  {"TLMM",              0x0F100000, 0x00300000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
++  {"SMMU",              0x15000000, 0x00200000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
++  {"APSS_HM",           0x17800000, 0x00E00000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
++  {"PCIE_1_AXI",        0x40000000, 0x02000000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE}
++};
++
++VOID
++GetMemoryMap (
++  OUT EFI_MEMORY_REGION_DESCRIPTOR **MemoryDescriptor,
++  OUT UINT8                         *MemoryDescriptorCount)
++{
++  // Pass Data
++  *MemoryDescriptor      = gMemoryDescriptor;
++  *MemoryDescriptorCount = ARRAY_SIZE (gMemoryDescriptor);
++}
+diff --git a/Platforms/Xiaomi/zijinPkg/Library/MemoryMapLib/MemoryMapLib.inf b/Platforms/Xiaomi/zijinPkg/Library/MemoryMapLib/MemoryMapLib.inf
+new file mode 100644
+index 00000000..3ba49ad1
+--- /dev/null
++++ b/Platforms/Xiaomi/zijinPkg/Library/MemoryMapLib/MemoryMapLib.inf
+@@ -0,0 +1,15 @@
++[Defines]
++  INF_VERSION                    = 0x00010005
++  BASE_NAME                      = MemoryMapLib
++  FILE_GUID                      = D664A3B1-AF81-48F9-9412-A99D81AE96CE
++  MODULE_TYPE                    = BASE
++  VERSION_STRING                 = 1.0
++  LIBRARY_CLASS                  = MemoryMapLib
++
++[Sources]
++  MemoryMapLib.c
++
++[Packages]
++  ArmPkg/ArmPkg.dec
++  MdePkg/MdePkg.dec
++  SiliciumPkg/SiliciumPkg.dec
+diff --git a/Platforms/Xiaomi/zijinPkg/zijin.dec b/Platforms/Xiaomi/zijinPkg/zijin.dec
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/Platforms/Xiaomi/zijinPkg/zijin.dsc b/Platforms/Xiaomi/zijinPkg/zijin.dsc
+new file mode 100644
+index 00000000..1325d85e
+--- /dev/null
++++ b/Platforms/Xiaomi/zijinPkg/zijin.dsc
+@@ -0,0 +1,113 @@
++##
++#  Copyright (c) 2011 - 2022, ARM Limited. All rights reserved.
++#  Copyright (c) 2014, Linaro Limited. All rights reserved.
++#  Copyright (c) 2015 - 2020, Intel Corporation. All rights reserved.
++#  Copyright (c) 2018, Bingxing Wang. All rights reserved.
++#  Copyright (c) Microsoft Corporation.
++#
++#  SPDX-License-Identifier: BSD-2-Clause-Patent
++##
++
++################################################################################
++#
++# Defines Section - statements that will be processed to create a Makefile.
++#
++################################################################################
++[Defines]
++  PLATFORM_NAME                  = zijin
++  PLATFORM_GUID                  = 80666D13-B36F-48CA-9AA1-F4EF37EE47C0
++  PLATFORM_VERSION               = 0.1
++  DSC_SPECIFICATION              = 0x00010005
++  OUTPUT_DIRECTORY               = Build/zijinPkg
++  SUPPORTED_ARCHITECTURES        = AARCH64
++  BUILD_TARGETS                  = RELEASE|DEBUG
++  SKUID_IDENTIFIER               = DEFAULT
++  FLASH_DEFINITION               = zijinPkg/zijin.fdf
++  USE_CUSTOM_DISPLAY_DRIVER      = 0
++
++  #
++  # 0 = SM7325
++  # 1 = SM7325-AE
++  # 2 = SM7325-AF
++  #
++  SOC_TYPE                       = 1
++
++!include KodiakPkg/KodiakPkg.dsc.inc
++
++[PcdsFixedAtBuild]
++  #
++  # DDR Memory
++  #
++  gArmTokenSpaceGuid.PcdSystemMemoryBase|0x80000000
++
++  #
++  # UEFI Stack
++  #
++  gArmPlatformTokenSpaceGuid.PcdCPUCoresStackBase|0x9FF90000
++  gArmPlatformTokenSpaceGuid.PcdCPUCorePrimaryStackSize|0x40000
++
++  #
++  # SMBIOS
++  #
++  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemManufacturer|"Xiaomi"
++  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemModel|"Xiaomi Civi 1S"
++  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailModel|"zijin"
++  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailSku|"Xiaomi_Civi_1S_zijin"
++  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemBoardModel|"Xiaomi Civi 1S"
++
++  #
++  # Simple Frame Buffer
++  #
++  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferWidth|1080
++  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferHeight|2400
++  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferColorDepth|32
++
++  #
++  # Platform PEI
++  #
++  gQcomPkgTokenSpaceGuid.PcdPlatformType|"LA"
++
++  #
++  # Storage
++  #
++  gQcomPkgTokenSpaceGuid.PcdStorageIsUfs3|FALSE
++
++  #
++  # Boot Manager: no setup browser in this image, so skip the driver health form.
++  # Bring-up: print assertions and continue instead of dead looping (0x2F without 0x20).
++  #
++  gEfiMdeModulePkgTokenSpaceGuid.PcdDriverHealthConfigureForm|{0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0}
++  gEfiMdePkgTokenSpaceGuid.PcdDebugPropertyMask|0x0F
++
++[LibraryClasses]
++  #
++  # Memory Libraries
++  #
++  MemoryMapLib|zijinPkg/Library/MemoryMapLib/MemoryMapLib.inf
++
++  #
++  # QCOM Libraries
++  #
++  ConfigurationMapLib|zijinPkg/Library/ConfigurationMapLib/ConfigurationMapLib.inf
++
++  #
++  # UniXNU Libraries
++  #
++  UniXNULib|UniXNUPkg/Library/UniXNULib/UniXNULib.inf
++
++[Components]
++  #
++  # ACPI Tables
++  #
++  # XNU uses the loader's device tree, not lisa ACPI tables.
++
++  #
++  # UniXNU
++  #
++  UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf
++  UniXNUPkg/Driver/UniXNUDxe/UniXNUDxe.inf
++  UniXNUPkg/Application/UniXNU/UniXNU.inf
++  DarwinBootPkg/Driver/DarwinBoot.inf
++
++[BuildOptions]
++  *_CLANGPDB_AARCH64_CC_FLAGS = -fno-lto -DUNIXNU_PAYLOAD_MAILBOX=0xF3FFF000ULL
+diff --git a/Platforms/Xiaomi/zijinPkg/zijin.fdf b/Platforms/Xiaomi/zijinPkg/zijin.fdf
+new file mode 100644
+index 00000000..287307fb
+--- /dev/null
++++ b/Platforms/Xiaomi/zijinPkg/zijin.fdf
+@@ -0,0 +1,135 @@
++##
++#  Copyright (c) 2018, Linaro Limited. All rights reserved.
++#
++#  SPDX-License-Identifier: BSD-2-Clause-Patent
++##
++
++################################################################################
++#
++# FD Section
++# The [FD] Section is made up of the definition statements and a
++# description of what goes into  the Flash Device Image.  Each FD section
++# defines one flash "device" image.  A flash device image may be one of
++# the following: Removable media bootable image (like a boot floppy
++# image,) an Option ROM image (that would be "flashed" into an add-in
++# card,) a System "Flash"  image (that would be burned into a system's
++# flash) or an Update ("Capsule") image that will be used to update and
++# existing system flash.
++#
++################################################################################
++
++[FD.SILICIUM_UEFI]
++BaseAddress   = $(FD_BASE)|gArmTokenSpaceGuid.PcdFdBaseAddress # The base address of the FLASH Device.
++Size          = $(FD_SIZE)|gArmTokenSpaceGuid.PcdFdSize        # The size in bytes of the FLASH Device
++ErasePolarity = 1
++
++# This one is tricky, it must be: BlockSize * NumBlocks = Size
++BlockSize     = 0x1000
++NumBlocks     = $(FD_BLOCKS)
++
++################################################################################
++#
++# Following are lists of FD Region layout which correspond to the locations of different
++# images within the flash device.
++#
++# Regions must be defined in ascending order and may not overlap.
++#
++# A Layout Region start with a eight digit hex offset (leading "0x" required) followed by
++# the pipe "|" character, followed by the size of the region, also in hex with the leading
++# "0x" characters. Like:
++# Offset|Size
++# PcdOffsetCName|PcdSizeCName
++# RegionType <FV, DATA, or FILE>
++#
++################################################################################
++
++0x00000000|$(FD_SIZE)
++gArmTokenSpaceGuid.PcdFvBaseAddress|gArmTokenSpaceGuid.PcdFvSize
++FV = FVMAIN_COMPACT
++
++################################################################################
++#
++# FV Section
++#
++# [FV] section is used to define what components or modules are placed within a flash
++# device file.  This section also defines order the components and modules are positioned
++# within the image.  The [FV] section consists of define statements, set statements and
++# module statements.
++#
++################################################################################
++
++[FV.FvMain]
++FvNameGuid         = CD8D4C84-20AD-4073-8A28-3400FAE05941
++BlockSize          = 0x1000
++NumBlocks          = 0        # This FV gets compressed so make it just big enough
++FvAlignment        = 8        # FV alignment and FV attributes setting.
++ERASE_POLARITY     = 1
++MEMORY_MAPPED      = TRUE
++STICKY_WRITE       = TRUE
++LOCK_CAP           = TRUE
++LOCK_STATUS        = TRUE
++WRITE_DISABLED_CAP = TRUE
++WRITE_ENABLED_CAP  = TRUE
++WRITE_STATUS       = TRUE
++WRITE_LOCK_CAP     = TRUE
++WRITE_LOCK_STATUS  = TRUE
++READ_DISABLED_CAP  = TRUE
++READ_ENABLED_CAP   = TRUE
++READ_STATUS        = TRUE
++READ_LOCK_CAP      = TRUE
++READ_LOCK_STATUS   = TRUE
++
++  !include Include/APRIORI.inc
++  !include Include/DXE.inc
++  !include Include/RAW.inc
++
++  # UniXNU menu, FAT payload volume (initrd) and XNU loader
++  INF UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf
++  INF UniXNUPkg/Driver/UniXNUDxe/UniXNUDxe.inf
++  INF UniXNUPkg/Application/UniXNU/UniXNU.inf
++  INF DarwinBootPkg/Driver/DarwinBoot.inf
++
++  # RAM Manager
++  INF SiliciumPkg/Drivers/RamManagerDxe/RamManagerDxe.inf
++
++  # SmBios
++  INF MdeModulePkg/Universal/SmbiosDxe/SmbiosDxe.inf
++  INF SiliciumPkg/Drivers/SmBiosTableDxe/SmBiosTableDxe.inf
++
++  # ACPI
++
++  # Device Tree
++  #INF EmbeddedPkg/Drivers/DtPlatformDxe/DtPlatformDxe.inf
++  #FILE FREEFORM = 25462CDA-221F-47DF-AC1D-259CFAA4E326 {
++  #  SECTION RAW = zijinPkg/FdtBlob/sm7325-xiaomi-lisa.dtb
++  #  SECTION UI = "DeviceTreeBlob"
++  #}
++
++
++[FV.FVMAIN_COMPACT]
++FvAlignment        = 8
++ERASE_POLARITY     = 1
++MEMORY_MAPPED      = TRUE
++STICKY_WRITE       = TRUE
++LOCK_CAP           = TRUE
++LOCK_STATUS        = TRUE
++WRITE_DISABLED_CAP = TRUE
++WRITE_ENABLED_CAP  = TRUE
++WRITE_STATUS       = TRUE
++WRITE_LOCK_CAP     = TRUE
++WRITE_LOCK_STATUS  = TRUE
++READ_DISABLED_CAP  = TRUE
++READ_ENABLED_CAP   = TRUE
++READ_STATUS        = TRUE
++READ_LOCK_CAP      = TRUE
++READ_LOCK_STATUS   = TRUE
++
++  INF SiliciumPkg/Sec/Sec.inf
++
++  FILE FV_IMAGE = 9E21FD93-9C72-4c15-8C4B-E77F1DB2D792 {
++    SECTION GUIDED EE4E5898-3914-4259-9D6E-DC7BD79403CF PROCESSING_REQUIRED = TRUE {
++      SECTION FV_IMAGE = FVMAIN
++    }
++  }
++
++  !include SiliciumPkg/Common.fdf.inc
+diff --git a/Resources/Configs/zijin.toml b/Resources/Configs/zijin.toml
+new file mode 100644
+index 00000000..4b2e1a7d
+--- /dev/null
++++ b/Resources/Configs/zijin.toml
+@@ -0,0 +1,25 @@
++#
++# Boot Shim Configs
++#
++[boot_shim]
++requires_kernel_header = true
++
++#
++# UEFI FD Configs
++#
++[uefi_fd]
++base = 0x9FD00000
++size = 0x200000
++
++#
++# Android Boot Image Kernel Configs
++#
++[boot_image_kernel]
++kernel_compression = "gzip"
++append_dtb         = true
++
++#
++# Android Boot Image Configs
++#
++[boot_image]
++header_version = 1

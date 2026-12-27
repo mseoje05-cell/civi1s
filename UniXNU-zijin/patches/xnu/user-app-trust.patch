@@ -1,0 +1,271 @@
+Installed applications (.app below /private/var) run with any structurally valid signature: port of sheng-appsync-user-trust.patch to xnu-10063.
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -115,6 +115,7 @@
+ #include <sys/spawn_internal.h>
+ #include <sys/process_policy.h>
+ #include <sys/codesign.h>
++#include <sys/trust_caches.h>
+ #include <sys/random.h>
+ #include <crypto/sha1.h>
+ 
+@@ -1502,6 +1503,16 @@
+ #endif /* __has_feature(ptrauth_calls) && defined(XNU_TARGET_OS_OSX) */
+ 
+ 
++	/* An installed application is in the trust cache only so that its ad-hoc signature is accepted; AMFI then calls it a platform
++	 * binary. It runs as the third-party program it is: without the rules for Apple's own tasks, whose hardened exception ports
++	 * kill an application the moment its crash reporter installs a handler. */
++	if (load_result.platform_binary) {
++		uint8_t app_cdhash[CS_CDHASH_LEN];
++		if (ubc_cs_getcdhash(imgp->ip_vp, imgp->ip_arch_offset, app_cdhash) == 0 && appsync_trusted(app_cdhash)) {
++			load_result.platform_binary = FALSE;
++		}
++	}
++
+ 	load_result.hardened_runtime_binary = 0;
+ 	// Propogate which hardened runtime entitlements are active to the apple array
+ 	encode_HR_entitlement(kCSWebBrowserHostEntitlement, BrowserHostEntitlementMask, imgp, &load_result);
+@@ -3242,7 +3253,9 @@
+ 	}
+ 
+ 	// non-root process should not be allowed to set persona with uid/gid 0
+-	if (!kauth_cred_issuser(mycred) &&
++	// (but for appsync=1: up to iPadOS 17.0 the entitlement was enough, and TrollStore starts its helper that way)
++	uint32_t appsync = 0;
++	if (!kauth_cred_issuser(mycred) && !(PE_parse_boot_argn("appsync", &appsync, sizeof(appsync)) && appsync == 1) &&
+ 	    (px_persona->pspi_uid == 0 || px_persona->pspi_gid == 0)) {
+ 		return EPERM;
+ 	}
+--- a/bsd/kern/kern_trustcache.c
++++ b/bsd/kern/kern_trustcache.c
+@@ -441,7 +441,8 @@
+ decl_lck_rw_data(, trust_cache_rt_lock);
+ 
+ /* Immutable part of the runtime */
+-SECURITY_READ_ONLY_LATE(TrustCacheRuntime_t) trust_cache_rt_storage;
++/* Not read only: AMFI links the modules of appsync_trust_user_code, loaded after lockdown, into a list head stored here. */
++TrustCacheRuntime_t trust_cache_rt_storage;
+ SECURITY_READ_ONLY_LATE(TrustCacheRuntime_t*) trust_cache_rt = &trust_cache_rt_storage;
+ 
+ /* Mutable part of the runtime */
+@@ -683,6 +684,70 @@
+ 	}
+ 
+ 	return ret;
++}
++
++/* User applications (appsync=1): the code of an .app below /private/var gets its CDHash into the trust cache when its signature is
++ * loaded, for the rest of the boot. Called with the CDHash cs_blob_init_validated computed; AMFI and the page hash checks still run. */
++static bool
++appsync_user_code_path(const char *path)
++{
++	uint32_t enabled = 0;
++	if (!PE_parse_boot_argn("appsync", &enabled, sizeof(enabled)) || enabled != 1) {
++		return false;
++	}
++	if (strncmp(path, "/private/var/", 13) && strncmp(path, "/var/", 5)) {
++		return false;
++	}
++	const char *app = strnstr(path, ".app/", MAXPATHLEN);
++	return app && app[5];
++}
++
++kern_return_t
++appsync_trust_user_code(const char *path, const uint8_t cdhash[kTCEntryHashSize], uint8_t hash_type)
++{
++	TrustCacheQueryToken_t token = {0};
++	if (!appsync_user_code_path(path) || xnu_query_trust_cache(kTCQueryTypeAll, cdhash, &token) == KERN_SUCCESS) {
++		return KERN_SUCCESS;
++	}
++	const size_t size = sizeof(TrustCacheModule2_t) + sizeof(TrustCacheEntry2_t);
++	TrustCache_t *cache = kalloc_type(TrustCache_t, Z_WAITOK_ZERO | Z_NOFAIL);
++	TrustCacheModule2_t *module = (TrustCacheModule2_t *)kalloc_data(size, Z_WAITOK_ZERO | Z_NOFAIL);
++	module->version = 2;
++	memcpy(module->uuid, cdhash, sizeof(module->uuid));
++	module->uuid[0] ^= 0xa5;
++	module->uuid[15] ^= hash_type;
++	module->numEntries = 1;
++	memcpy(module->entries[0].CDHash, cdhash, kTCEntryHashSize);
++	module->entries[0].hashType = hash_type;
++
++	/* Asked again under the exclusive lock: two first mappings of one file may race. */
++	bool loaded = false;
++	lck_rw_lock_exclusive(&trust_cache_rt_lock);
++	TCReturn_t status = amfi->TrustCache.query(trust_cache_rt, kTCQueryTypeAll, cdhash, &token);
++	if (status.error == kTCReturnNotFound) {
++		status = amfi->TrustCache.loadModule(trust_cache_rt, kTCTypeEngineering, cache, (uintptr_t)module, size);
++		loaded = status.error == kTCReturnSuccess;
++	}
++	lck_rw_unlock_exclusive(&trust_cache_rt_lock);
++	if (!loaded) {
++		kfree_data(module, size);
++		kfree_type(TrustCache_t, cache);
++	}
++	printf("appsync: %s %s (0x%02X 0x%02X %u)\n", loaded ? "trusted" : "not loaded", path, status.component, status.error,
++	    status.uniqueError);
++	return status.error == kTCReturnSuccess ? KERN_SUCCESS : KERN_FAILURE;
++}
++
++/* Whether a CDHash is trusted only by the function above: not so for Apple's own deletable apps, which live in the same place. */
++bool
++appsync_trusted(const uint8_t cdhash[kTCEntryHashSize])
++{
++	TrustCacheQueryToken_t token = {0};
++	if (xnu_query_trust_cache(kTCQueryTypeAll, cdhash, &token) != KERN_SUCCESS || token.trustCache->type != kTCTypeEngineering) {
++		return false;
++	}
++	const TrustCacheModule2_t *module = (const TrustCacheModule2_t *)token.trustCache->module;
++	return module->version == 2 && module->numEntries == 1 && !memcmp(module->uuid + 1, cdhash + 1, 14);
+ }
+ 
+ #endif /* CONFIG_SPTM */
+--- a/bsd/kern/ubc_subr.c
++++ b/bsd/kern/ubc_subr.c
+@@ -55,6 +55,7 @@
+ #include <sys/fcntl.h>
+ #include <sys/reboot.h>
+ #include <sys/code_signing.h>
++#include <sys/trust_caches.h>
+ 
+ #include <mach/mach_types.h>
+ #include <mach/memory_object_types.h>
+@@ -4740,6 +4741,16 @@
+ 
+ 	tmp_blob.csb_ro_addr = blob_ro;
+ 	tmp_blob.csb_vnode = vp;
++
++	/* An installed application's code is trusted (appsync=1) before AMFI asks the trust cache. */
++	{
++		int path_length = MAXPATHLEN;
++		char *path = zalloc(ZV_NAMEI);
++		if (vn_getpath(vp, path, &path_length) == 0) {
++			(void)appsync_trust_user_code(path, tmp_blob.csb_cdhash, cs_hash_type(tmp_blob.csb_hashtype));
++		}
++		zfree(ZV_NAMEI, path);
++	}
+ 
+ 	/* AMFI needs to see the current blob state at the RO address */
+ 	zalloc_ro_update_elem(ZONE_ID_CS_BLOB, blob_ro, &tmp_blob);
+--- a/bsd/sys/trust_caches.h
++++ b/bsd/sys/trust_caches.h
+@@ -76,6 +76,13 @@
+ void
+ load_static_trust_cache(void);
+ 
++/* User applications below /private/var, trusted as their signatures are loaded (boot argument appsync=1). */
++kern_return_t
++appsync_trust_user_code(const char *path, const uint8_t cdhash[kTCEntryHashSize], uint8_t hash_type);
++
++bool
++appsync_trusted(const uint8_t cdhash[kTCEntryHashSize]);
++
+ #endif /* XNU_KERNEL_PRIVATE */
+ 
+ /**
+--- a/security/mac_vfs.c
++++ b/security/mac_vfs.c
+@@ -88,6 +88,8 @@
+ #include <miscfs/devfs/fdesc.h>
+ 
+ #include <security/mac_internal.h>
++#include <pexpert/pexpert.h>
++#include <IOKit/IOBSD.h>
+ 
+ /* convert {R,W,X}_OK values to V{READ,WRITE,EXEC} */
+ #define ACCESS_MODE_TO_VNODE_MASK(m)    (m << 6)
+@@ -798,6 +800,27 @@
+ 	return error;
+ }
+ 
++static bool
++appsync_skip_sandbox_label(const struct mac_policy_conf *mpc, struct vnode *vp)
++{
++	uint32_t appsync = 0;
++	if (!mpc || !mpc->mpc_name || strcmp(mpc->mpc_name, "Sandbox") != 0 || !vp) {
++		return false;
++	}
++	if (!PE_parse_boot_argn("appsync", &appsync, sizeof(appsync)) || appsync != 1) {
++		return false;
++	}
++	const char *name = vnode_getname(vp);
++	if (!name) {
++		return false;
++	}
++	bool skip = (strcmp(name, "aggregated") == 0 ||
++	    strcmp(name, "trollstorehelper") == 0 ||
++	    strcmp(name, "TrollStore") == 0);
++	vnode_putname(name);
++	return skip;
++}
++
+ void
+ mac_cred_label_update_execve(vfs_context_t ctx, kauth_cred_t new, struct vnode *vp, off_t offset,
+     struct vnode *scriptvp, struct label *scriptvnodelabel, struct label *execl, u_int *csflags,
+@@ -841,6 +864,9 @@
+ 			if (hook == NULL) {
+ 				continue;
+ 			}
++			if (appsync_skip_sandbox_label(mpc, vp)) {
++				continue;
++			}
+ 
+ 			size_t spawnattrlen = 0;
+ 			void *spawnattr = exec_spawnattr_getmacpolicyinfo(macextensions, mpc->mpc_name, &spawnattrlen);
+@@ -860,6 +886,9 @@
+ 				if (hook == NULL) {
+ 					continue;
+ 				}
++				if (appsync_skip_sandbox_label(mpc, vp)) {
++					continue;
++				}
+ 
+ 				size_t spawnattrlen = 0;
+ 				void *spawnattr = exec_spawnattr_getmacpolicyinfo(macextensions, mpc->mpc_name, &spawnattrlen);
+@@ -1227,6 +1256,26 @@
+ 	return error;
+ }
+ 
++static bool
++appsync_skip_sandbox_exec(const struct mac_policy_conf *mpc, struct image_params *imgp)
++{
++	uint32_t appsync = 0;
++	if (!mpc || !mpc->mpc_name || strcmp(mpc->mpc_name, "Sandbox") != 0) {
++		return false;
++	}
++	if (!PE_parse_boot_argn("appsync", &appsync, sizeof(appsync)) || appsync != 1) {
++		return false;
++	}
++	if (!imgp || !imgp->ip_ndp || !imgp->ip_ndp->ni_cnd.cn_nameptr) {
++		return false;
++	}
++	if (imgp->ip_ndp->ni_cnd.cn_namelen != 16 ||
++	    memcmp(imgp->ip_ndp->ni_cnd.cn_nameptr, "trollstorehelper", 16) != 0) {
++		return false;
++	}
++	return IOCurrentTaskHasEntitlement("com.apple.private.persona-mgmt");
++}
++
+ int
+ mac_vnode_check_exec(vfs_context_t ctx, struct vnode *vp,
+     struct image_params *imgp)
+@@ -1263,6 +1312,9 @@
+ 			if (hook == NULL) {
+ 				continue;
+ 			}
++			if (appsync_skip_sandbox_exec(mpc, imgp)) {
++				continue;
++			}
+ 
+ 			size_t spawnattrlen = 0;
+ 			void *spawnattr = exec_spawnattr_getmacpolicyinfo(&imgp->ip_px_smpx, mpc->mpc_name, &spawnattrlen);
+@@ -1282,6 +1334,9 @@
+ 
+ 				mpo_vnode_check_exec_t *hook = mpc->mpc_ops->mpo_vnode_check_exec;
+ 				if (hook == NULL) {
++					continue;
++				}
++				if (appsync_skip_sandbox_exec(mpc, imgp)) {
+ 					continue;
+ 				}
+ 

@@ -1,0 +1,19 @@
+The Edge matrix lets no P core take what waits for an E core. Starting up, or with many apps woken at once, 500 background
+threads waited for the four A55 while the three A78 (CPU 4-6) idled. An idle core of cluster 1 now steals from cluster 0;
+the prime core (cluster 2) does not, and stays free for what draws the screen. Needs armcpu-edge=1, as every edge does.
+--- a/osfmk/kern/sched_clutch.c
++++ b/osfmk/kern/sched_clutch.c
+@@ -4905,7 +4905,12 @@
+ 				/* E->P edge config */
+ 				bitmap_set(src_pset->foreign_psets, dst_cluster_id);
+ 				bitmap_clear(src_pset->native_psets, dst_cluster_id);
+-				sched_edge_config_set(src_cluster_id, dst_cluster_id, (sched_clutch_edge){.sce_migration_weight = 0, .sce_migration_allowed = 0, .sce_steal_allowed = 0});
++				bool idle_helps = false;
++#if defined(BCM2837)
++				/* The gold cores take what waits for a silver core when they have nothing else; the prime core stays free. */
++				idle_helps = ml_get_die_cluster_id(dst_cluster_id) == 1;
++#endif
++				sched_edge_config_set(src_cluster_id, dst_cluster_id, (sched_clutch_edge){.sce_migration_weight = 0, .sce_migration_allowed = 0, .sce_steal_allowed = idle_helps});
+ 			}
+ 			bool clusters_local = (ml_get_die_id(src_cluster_id) == ml_get_die_id(dst_cluster_id));
+ 			if (clusters_local) {

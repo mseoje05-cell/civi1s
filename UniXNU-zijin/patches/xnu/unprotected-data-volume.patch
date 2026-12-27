@@ -1,0 +1,13 @@
+Data has no content protection, so apfs may take (and ignore) the lock-screen classes instead of failing the file with EPERM.
+--- a/bsd/kern/kern_proc.c	2026-12-25 01:36:22
++++ b/bsd/kern/kern_proc.c	2026-12-25 01:36:22
+@@ -2988,7 +2988,8 @@
+ bool
+ proc_ignores_content_protection(proc_t p)
+ {
+-	return os_atomic_load(&p->p_vfs_iopolicy, relaxed) & P_VFS_IOPOLICY_IGNORE_CONTENT_PROTECTION;
++#pragma unused(p)
++	return true;
+ }
+ 
+ bool

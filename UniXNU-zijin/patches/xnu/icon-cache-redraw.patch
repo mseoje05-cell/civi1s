@@ -1,0 +1,18 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -7680,6 +7680,15 @@
+ 	native_cryptex_os_view(p, scratch);
+ 	native_gestalt_cache_drop(p, scratch);
+ 	native_ls_store_drop(p, scratch);
++	/* Icons drawn before the GPU's macrotile mode was set (NativeAdrenoA6xxHwInit) are scrambled in the icon services' cache: put aside
++	 * once, for them to be drawn again. The second time the name is taken and nothing happens. */
++#define ICONS "/private/var/containers/Shared/SystemGroup/systemgroup.com.apple.lsd.iconscache/Library/Caches/com.apple.IconsCache"
++	struct rename_args icons = {.from = scratch + 0x400, .to = scratch + 0x500};
++	int32_t renamed = 0;
++	if (!copyout(ICONS, icons.from, sizeof(ICONS)) && !copyout(ICONS ".old", icons.to, sizeof(ICONS ".old"))) {
++		printf("icons: the old cache put aside: %d\n", rename(p, &icons, &renamed));
++	}
++#undef ICONS
+ }
+ 
+ /* The deletable system apps (Weather, Notes, Calendar, ...) ship in the OS volume's /private/var/staged_system_apps. A restore copies

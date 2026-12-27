@@ -1,0 +1,17 @@
+Applications may open the video decoder that VideoToolbox looks for in their own process (package/ZijinVideo).
+--- a/iokit/Kernel/IOUserClient.cpp
++++ b/iokit/Kernel/IOUserClient.cpp
+@@ -4372,6 +4372,13 @@
+ 	}
+ 
+ 	const OSMetaClass * meta = service->getMetaClass();
++	/* VideoToolbox opens the video decoder in the process that asks for it: a player with VideoToolbox sessions of its own is an application,
++	 * whose profile names only Apple's drivers. WebKit decodes in its GPU process, which has the right already; its pages get none. */
++	if (meta && 0 == strcmp(meta->getClassName(), "AppleVideoToolboxParavirtualizationDriver")) {
++		char process[17] = {};
++		proc_selfname(process, sizeof(process));
++		return 0 != strncmp(process, "com.apple.WebKit", 16);
++	}
+ 	OSString * plugin = OSDynamicCast(OSString, service->getProperty("MetalPluginName"));
+ 	OSString * plugin_class = OSDynamicCast(OSString, service->getProperty("MetalPluginClassName"));
+ 	OSString * entitlement = OSDynamicCast(OSString, service->getProperty("NativeSandboxGrantEntitlement"));

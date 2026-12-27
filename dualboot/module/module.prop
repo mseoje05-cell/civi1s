@@ -1,0 +1,6 @@
+id=unixnu_dualboot
+name=启动 iPadOS
+version=1
+versionCode=1
+author=zijin
+description=仅适用 zijin 安卓 b 槽。用 install-boot.sh 写入日常镜像后，点「操作」启动一次 iPadOS，再重启返回安卓。

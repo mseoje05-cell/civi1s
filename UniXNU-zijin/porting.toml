@@ -1,0 +1,189 @@
+schema_version = 1
+
+[device]
+name = "zijin"
+soc = "SM7325"
+os_profile = "ipados-17.7.11-21H461"
+summary = "Xiaomi Civi 1S. The standby results below apply to the zijin16k RAM boot."
+
+[[area]]
+id = "configuration"
+status = "planned"
+components = ["SoftwareAES", "AppleKeyStoreState"]
+paths = ["board.toml", "feeds.toml", "configs/**", ".gitmodules", ".github/**", ".gitignore"]
+inputs = ["Identify the SoC, target OS profiles (ipados-27.0.1-24A446 default, optional macos-27.3-26C5035r override), security state (SoftwareAES, AppleKeyStoreState), and optional Apple ID compatibility (apple_auth_compat)."]
+configuration = ["Record board.toml fields, [arch] page_size = 16384, OS profile overrides, DTS properties, and defconfig selections (example_defconfig and optional example_4k_defconfig)."]
+procedure = ["Follow the configuration stage in the porting guide and record the actual commands."]
+findings = ["Collect the first configuration observation, its cause when established, and the resulting implementation decision."]
+completion = ["All source pins resolve; every selected component and dependency has a record; status shows the intended overrides, security/Apple ID settings, and patch order."]
+limits = ["Hardware inputs and implementation are pending for this example board."]
+next_action = ["Inventory the required configuration, OS profile, and security inputs before implementation."]
+evidence = []
+
+[[area]]
+id = "firmware"
+status = "planned"
+components = ["DarwinBoot"]
+paths = ["proprietary-files.txt", "scripts/extract-files.py", "scripts/stage-*", "firmware/**"]
+inputs = ["Identify the UEFI firmware checkout, DarwinBoot handoff, stock firmware archive, and proprietary firmware inputs for this board."]
+configuration = ["Record board.toml [firmware] fields, [firmware.image] pins, and proprietary-files.txt hashes."]
+procedure = ["Follow the firmware and boot stage in the porting guide and record the actual commands."]
+findings = ["Collect the first firmware and boot observation, its cause when established, and the resulting implementation decision."]
+completion = ["Firmware image builds, enters UniXNU via DarwinBoot, publishes the framebuffer, and preserves the documented memory reservations."]
+limits = ["Hardware inputs and implementation are pending for this example board."]
+next_action = ["Inventory the required firmware and boot inputs before implementation."]
+evidence = []
+
+[[area]]
+id = "cpu"
+status = "planned"
+components = ["ArmDTPlatform", "ArmCpu"]
+paths = ["package/CpuFreq*", "scripts/*armcpu*"]
+inputs = ["Identify the CPU topology, MPIDR affinities, GICv3 ranges, generic timer frequency, and PSCI method for this board."]
+configuration = ["Record the board DTS CPU nodes, ArmDTPlatform/ArmCpu wiring, and defconfig values."]
+procedure = ["Follow the CPU and interrupts stage in the porting guide and record the actual commands."]
+findings = ["Collect the first CPU and interrupts observation, its cause when established, and the resulting implementation decision."]
+completion = ["Every enabled CPU reaches its entry checkpoint and timer/IPI handling works on each enabled CPU."]
+limits = ["Hardware inputs and implementation are pending for this example board."]
+next_action = ["Inventory the required CPU and interrupts inputs before implementation."]
+evidence = []
+
+[[area]]
+id = "memory"
+status = "planned"
+components = ["ArmSmmu4K"]
+paths = ["dts/**", "package/*Smmu*", "package/*Memory*", "scripts/*smmu*", "scripts/*memory*"]
+inputs = ["Identify the DRAM memory map, reserved regions, and SMMU stream IDs for hybrid 16 KiB CPU + 4 KiB GPU SMMU page tables (with optional 4 KiB CPU mode via *_4k_defconfig)."]
+configuration = ["Record [arch] page_size = 16384, CONFIG_XNU_ARM64_16K_PAGES=y, ArmSmmu4K stream ownership, and reserved memory nodes in board.dts."]
+procedure = ["Follow the memory and DMA stage in the porting guide and record the actual commands."]
+findings = ["Collect the first memory, hybrid page-table, and SMMU observation, its cause when established, and the resulting implementation decision."]
+completion = ["All handoff regions are accounted for, 16 KiB CPU + 4 KiB GPU SMMU hybrid translation operates cleanly, and each enabled DMA engine accesses its allocated range with the documented cache policy."]
+limits = ["Hardware inputs and implementation are pending for this example board."]
+next_action = ["Inventory the memory map, reserved carveouts, and SMMU contexts before implementation."]
+evidence = []
+
+[[area]]
+id = "storage"
+status = "planned"
+components = ["NativeUfs", "VerifiedRoot", "RamBlock"]
+paths = ["drivers/*Ufs*", "scripts/*ufs*", "scripts/*storage*", "scripts/*userdata*", "scripts/*root*"]
+inputs = ["Identify the storage controller, userdata partition geometry, and root verification inputs (such as RamBlock and VerifiedRoot) for this board."]
+configuration = ["Record the board.toml [userdata] geometry, UFS DTS properties, and storage defconfig values."]
+procedure = ["Follow the storage and root stage in the porting guide and record the actual commands."]
+findings = ["Collect the first storage and root observation, its cause when established, and the resulting implementation decision."]
+completion = ["Host: register, clock, link and SMMU facts match the board inventory.", "Reads: SCSI capacity, GPT and known blocks are correct; OS/SystemOS windows stay within userdata.", "Root: the configured volume mounts and launchd starts. Persistence: writes survive reboot within the allocated Data region."]
+limits = ["Hardware inputs and implementation are pending for this example board."]
+next_action = ["Inventory the required storage and root inputs before implementation."]
+evidence = []
+
+[[area]]
+id = "display"
+status = "implemented"
+components = []
+paths = ["package/ZijinDisplay/**", "package/ZijinVideo/VideoHw.c"]
+inputs = ["1080x2400 DSI command panel and RPMh command database."]
+configuration = ["zijin-dark=1 (default) puts the panel to sleep; 3 also lowers the RPMh votes, off: no saving seen, and it does not look at the video decoder."]
+procedure = ["Read rpmh cx.lvl and rpmh MM0 before and after key 2 120."]
+findings = ["Restore CX and set the BCM commit bit before panel wake."]
+completion = ["A known frame appears with correct geometry and colors, then userland presentation and backlight controls work."]
+limits = ["A sleeping panel cannot acknowledge flips."]
+next_action = ["Check repeated wake under video load."]
+evidence = [{ kind = "source", reference = "package/ZijinDisplay/DisplayHooks.cpp", result = "Restore CX and set the BCM commit bit before panel wake." }]
+
+[[area]]
+id = "input"
+status = "planned"
+components = []
+paths = ["drivers/*Hid*", "drivers/*Touch*", "package/*Touch*", "package/*Button*", "scripts/*touch*", "scripts/*hid*"]
+inputs = ["Identify the touch controller, bus wiring (SPI/I2C), GPIO interrupts, and physical button mappings for this board."]
+configuration = ["Record the board.toml ADT button properties, touch firmware pin, and HID driver configuration."]
+procedure = ["Follow the input stage in the porting guide and record the actual commands."]
+findings = ["Collect the first input observation, its cause when established, and the resulting implementation decision."]
+completion = ["Touches map to the display, simultaneous contacts keep stable IDs, release events arrive, and buttons produce expected HID reports."]
+limits = ["Hardware inputs and implementation are pending for this example board."]
+next_action = ["Inventory the required input hardware and firmware inputs before implementation."]
+evidence = []
+
+[[area]]
+id = "gpu"
+status = "implemented"
+components = ["Adreno6xx", "AdrenoPM4", "AdrenoFirmware", "ArmSmmu4K"]
+paths = ["drivers/Adreno6xx/**"]
+inputs = ["Adreno 642L, A660 firmware and 4 KiB GPU mappings."]
+configuration = ["zijin-gpu-idle=1 enables automatic slumber after idle and SPI parking."]
+procedure = ["Compare gpuidle 1 and gpuidle 0 while the panel and radio sleep."]
+findings = ["Release GBIF before HFI slumber. Restore the client address space after the wake fence."]
+completion = ["GPU submissions complete over 4 KiB SMMU mappings, fence/shared-event handling is correct, a known image renders, and NativeMetal presents it cleanly."]
+limits = ["Keep the hub AON clock running."]
+next_action = ["Verify long-duration sleep and first-frame submissions."]
+evidence = [{ kind = "source", reference = "drivers/Adreno6xx/NativeAdrenoService.cpp", result = "Release GBIF before HFI slumber. Restore the client address space after the wake fence." }]
+
+[[area]]
+id = "network"
+status = "implemented"
+components = []
+paths = ["package/ZijinWifi/**"]
+inputs = ["WCN6750 and the ath11k station interface."]
+configuration = ["wifi=1. The radio stays on with the display off."]
+procedure = ["Check link down, wake, association, LAN ping, and that a streamed song goes on, and on to the next one, with the display off."]
+findings = ["Cutting the radio with the display off stops streamed music: not done."]
+completion = ["Scanning, association, address configuration and sustained receive/transmit traffic pass with the selected firmware."]
+limits = ["Roaming between access points is untested."]
+next_action = ["Check roaming between access points."]
+evidence = [{ kind = "source", reference = "package/ZijinWifi/sta.c", result = "Cutting the radio with the display off stops streamed music: not done." }]
+
+[[area]]
+id = "audio"
+status = "planned"
+components = ["NativeIOA2Audio"]
+paths = ["package/*Adsp*", "package/*Audio*", "package/*Gpr*", "package/QcomGlink*", "package/QcomMdt*", "package/QcomSmem*", "package/QcomSmp2p*", "scripts/*adsp*", "scripts/*audio*", "scripts/*gpr*", "hal/**"]
+inputs = ["Identify the ADSP/AudioReach backend, speaker/headphone codecs, microphone routes, NativeIOA2Audio (IOAudio2Device) integration on iPadOS 27, and optional CoreAudio HAL plug-in for macOS."]
+configuration = ["Record NativeIOA2Audio component selection, IOAudio2Family prelink root, and board PCM/DSP routing."]
+procedure = ["Follow the audio stage in the porting guide and record the actual commands."]
+findings = ["Collect the first audio observation, its cause when established, and the resulting implementation decision."]
+completion = ["Each declared route carries the selected audio format through playback or capture and handles start/stop cleanly."]
+limits = ["Hardware inputs and implementation are pending for this example board."]
+next_action = ["Inventory the required audio DSP, codec, and routing inputs before implementation."]
+evidence = []
+
+[[area]]
+id = "power"
+status = "implemented"
+components = []
+paths = ["package/ZijinPower/**"]
+inputs = ["SM7325 PSCI, RPMh and ADSP battery current."]
+configuration = ["zijin-rest=2 follows display transitions after the first screen-on."]
+procedure = ["Use c0sleep and amps 24 1 with the same idle workload."]
+findings = ["Signal the Wi-Fi worker on transitions only. The load sample repeats every 200 ms."]
+completion = ["Declared power controls and battery readings match observations; each claimed sleep/resume transition restores its dependent peripherals."]
+limits = ["CPU idle is distinct from full platform suspend."]
+next_action = ["Verify the PMIC wake interrupt before enabling platform sleep."]
+evidence = [{ kind = "source", reference = "package/ZijinPower/ZijinRest.c", result = "Signal the Wi-Fi worker on transitions only. The load sample repeats every 200 ms." }]
+
+[[area]]
+id = "packaging"
+status = "planned"
+components = ["XnuPrelink"]
+paths = ["scripts/package.sh", "scripts/*payload*", "scripts/*image*", "scripts/*flash*", "patches/**", "package/Kit.toml"]
+inputs = ["Identify the kernel prelink closure (XnuPrelink), runtime Data seed workflow, payload volume budget, and boot image limits for this board."]
+configuration = ["Record [package], [payload], [payload.runtime], and [bootimg] settings in board.toml and verify scripts/package.sh --dry-run."]
+procedure = ["Follow the image assembly stage in the porting guide and record the actual commands."]
+findings = ["Collect the first image assembly observation, its cause when established, and the resulting implementation decision."]
+completion = ["Kernel and prelink succeed, payload contains all declared inputs, and the boot image matches the bootloader format and size limit."]
+limits = ["Hardware inputs and implementation are pending for this example board."]
+next_action = ["Inventory the required image assembly inputs before implementation."]
+evidence = []
+
+[[area]]
+id = "diagnostics"
+status = "planned"
+components = ["NativeUsbDebug"]
+paths = ["scripts/check-*", "scripts/probe-*", "scripts/audit-*", "scripts/read-*", "scripts/prepare-*", "scripts/data/**", "package/tests/**", "package/*Tests*", "package/*Diagnostic*", "package/*Probe*", "package/Boot*", "package/linux-log/**", "unixnu.lock"]
+inputs = ["Identify the diagnostics hardware, serial/log export path, and host/device verification scripts for this board."]
+configuration = ["Record the board.toml fields, DTS properties and defconfig values used for diagnostics."]
+procedure = ["Follow the diagnostics stage in the porting guide and record the actual commands."]
+findings = ["ZijinDebug routes gpuidle over USB. Use deadman 0 after each guarded measurement."]
+completion = ["Each claimed milestone has a reproducible command, a matching source/image revision and an accessible result."]
+limits = ["Hardware inputs and implementation are pending for this example board."]
+next_action = ["Inventory the required diagnostics inputs before implementation."]
+evidence = []
