@@ -17,6 +17,12 @@
 
 参考机已从 `boot_a` 启动 K154。下方新机安装流程尚未在另一台设备上完整验证。Data 卷没有原生设备的数据保护，且启用了 USB 调试，请勿存放敏感资料。
 
+## 滚动帧率排查
+
+K154 的 `sheng-vsync=120` 是目标节拍。浮层的读数无法单独说明面板、合成器或 App 各自的帧率。已有 K154 的 `gpu` 日志就可以在电脑上运行 `python3.12 tools/frame-profile.py private/gpu.log --last 180`。详见[采集步骤与结果解读](UniXNU-zijin/package/ZijinDisplay/README-NativeMobileDisplay.md#k154-滚动测试)。
+
+本次驱动改动减少了每帧提交前的物理地址查询。它需要重新构建内核才能在手机上生效。直接用第 2 步重新打包现成的 K154 内核不会带入改动。请保留原有校验。
+
 ## 新手机刷入
 
 ### 1. 先在 Mac 上生成系统盘

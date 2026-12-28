@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 #include "NativeDpuSurface.h"
+#include "NativeDpuSurfacePages.h"
 #include "NativeDpuScanout.h"
 #include "NativeDpuInterrupt.h"
 
@@ -28,13 +29,13 @@ extern "C" void native_adreno_surface_release_read(NativeAdrenoSurfaceRead *)
 
 namespace {
 
-constexpr uint64_t PageBytes = 4096;
+using NativeDpuPages::PageBytes;
 constexpr uint64_t SectionBytes = 0x200000;
 constexpr uint32_t SurfaceIova = 0x40000000;
 constexpr uint32_t SurfaceBytes = 0x02000000;
 constexpr unsigned SurfaceCount = 2;
 constexpr unsigned SurfaceTablePages = SurfaceBytes / SectionBytes;
-constexpr uint64_t PhysicalLimit = UINT64_C(1) << 36;
+using NativeDpuPages::PhysicalLimit;
 constexpr uint32_t MdpPhysical = 0x0ae00000;
 constexpr uint32_t MdpBytes = 0x84000;
 constexpr uint32_t SmmuPhysical = 0x15000000;
@@ -138,6 +139,7 @@ struct NativeDpuSurfaceTiming {
     uint64_t submit = 0;
     uint64_t poll = 0;
     uint64_t total = 0;
+    uint32_t segments = 0;
     uint32_t frameBefore = 0;
     uint32_t frameAfter = 0;
 };
@@ -629,27 +631,18 @@ IOReturn mapBuffer(unsigned slot, OSObject *surface, IOMemoryDescriptor *memory,
     timing.prepare = prepared - began;
 
     uint64_t *leaves = surfaceLeaves(slot);
-    for (uint64_t offset = 0; offset < mappedBytes; offset += PageBytes) {
+    auto lookup = [memory, &timing](uint64_t offset, uint64_t &available) {
         IOByteCount length = 0;
         const uint64_t physical = memory->getPhysicalSegment(offset, &length, kIOMemoryMapperNone);
-        if (!physical || length < PageBytes || (physical & (PageBytes - 1)) ||
-            physical >= PhysicalLimit || physical < gPhysBase ||
-            physical - gPhysBase >= gPhysSize ||
-            PageBytes > gPhysSize - (physical - gPhysBase) || leaves[offset / PageBytes]) {
-            bzero(leaves, SurfaceTablePages * PageBytes);
-            releaseBuffer(buffer);
-            return kIOReturnUnsupported;
-        }
-        const uint64_t descriptor = surfacePageDescriptor(physical);
-        if (!descriptor) {
-            bzero(leaves, SurfaceTablePages * PageBytes);
-            releaseBuffer(buffer);
-            return kIOReturnUnsupported;
-        }
-        leaves[offset / PageBytes] = descriptor;
-        if (!offset) {
-            buffer.physical = physical;
-        }
+        available = length;
+        ++timing.segments;
+        return physical;
+    };
+    if (!NativeDpuPages::map(leaves, mappedBytes, gPhysBase, gPhysSize, buffer.physical,
+        lookup, surfacePageDescriptor)) {
+        bzero(leaves, SurfaceTablePages * PageBytes);
+        releaseBuffer(buffer);
+        return kIOReturnUnsupported;
     }
     const uint64_t pages = mach_absolute_time();
     timing.pages = pages - prepared;
@@ -941,11 +934,11 @@ static IOReturn observeSurface(const NativeDpuVblankSample *sample) {
         if (logPresentTiming(state.sequence)) {
             IOLog("T733 DPU surface: flip=%llu iova=%x stride=%u meta=%u frame=%u previous=%d asynchronous=1\n",
                 state.sequence, state.pendingAddress, state.buffers[state.scanning].stride, state.buffers[state.scanning].metaBytes, frame, previous);
-            IOLog("T733 DPU surface: us total=%llu submit=%llu poll=%llu init=%llu prepare=%llu pages=%llu tables=%llu wait=%llu release=%llu frames=%u,%u\n",
+            IOLog("T733 DPU surface: us total=%llu submit=%llu poll=%llu init=%llu prepare=%llu pages=%llu tables=%llu wait=%llu release=%llu frames=%u,%u segments=%u\n",
                 microseconds(pendingTiming.total), microseconds(pendingTiming.submit), microseconds(pendingTiming.poll),
                 microseconds(pendingTiming.initialize), microseconds(pendingTiming.prepare), microseconds(pendingTiming.pages),
                 microseconds(pendingTiming.tables), microseconds(pendingTiming.wait),
-                microseconds(pendingTiming.release), pendingTiming.frameBefore, pendingTiming.frameAfter);
+                microseconds(pendingTiming.release), pendingTiming.frameBefore, pendingTiming.frameAfter, pendingTiming.segments);
         }
 
         return kIOReturnSuccess;
