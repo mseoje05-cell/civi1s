@@ -82,7 +82,7 @@ loader = "firmware"
 title = "UniXNU"
 panic_screen = true
 kernel_args = ["-v", "vc-text=1", "debug=0x14e", "cpus=8", "smp=1", "armcpu-edge=1", "armcpu-redist-ipi=1", "armcpu-self-ipi=1", "armcpu-diagnostics=1", "kt_fixed_zones=120", "pmgr=2", "sheng-pmgr=2", "native-usb-debug=1", "native-ufs-root=1", "sheng-data-persist=2",
-  "disable-watchdogd=1", "disable-commcenter=1", "offline-mobile-graphics-load=1", "offline-legacy-register=1", "offline-legacy-phase=4", "offline-legacy-gop=1",
+  "disable-watchdogd=1", "offline-mobile-graphics-load=1", "offline-legacy-register=1", "offline-legacy-phase=4", "offline-legacy-gop=1",
   "offline-legacy-unit-scale=2", "offline-legacy-pm=1", "offline-legacy-validate=1", "offline-legacy-transfer=1", "offline-legacy-cpu-present=1",
   "offline-key-events=1", "sheng-aks=1", "sheng-vsync=120", "fb-writecombine=1", "zijin-touch=1", "zijin-keys=1", "noidle=1", "zijin-cpu-dvfs=1", "staged-apps=1", "t733-managed-rt-normal=1", "t733-dpu-scanout=1", "native-adreno-a6xx=1", "no-lc=1", "wifi=1", "adsp=1", "zijin-video=4", "appsync=1", "zijin-clock=1797043058", "armcpu-psci-idle=1", "zijin-gpu-idle=1", "sensors=4", "haptic=5"]
 # Exact 21H461 instructions, from the SM-T733 board (CPU rendering, no FairPlay hardware, no DC ZVA on surfaces); see its board.toml.
@@ -166,6 +166,11 @@ text_fixups = [
   "dyld_shared_cache_arm64.33.dylddata,7e1c6d0,04000000,01000000",
   # QuartzCore's surfaces are 1/128 larger than their pixels: room for the block table of a framebuffer drawn compressed (scanoutTexture)
   "dyld_shared_cache_arm64.03,27e5b64,e20317aa,e21e578b",
+  # QuartzCore's asynchronous dispatcher drew every window of an app that opens or closes again at each refresh, one after the other without a
+  # pause: with them the first 200 ms of the animation asked more of the GPU and of memory than a refresh has. Their contents 30 times a second
+  # (an item's own period, asynchronousRenderPeriod, is never set: 0xa0000 ticks in its place, counted from now), the cards themselves still 120.
+  "dyld_shared_cache_arm64.03,26bae70,69b740f9,4901a0d2",
+  "dyld_shared_cache_arm64.03,26baee4,75bf00f9,78bf00f9",
   # With the interface on its side QuartzCore has Apple's GPU draw turned into the upright framebuffer (a 2400x1080 texture with setRotation: over the
   # 1080x2400 surface). Ours has no such texture, and every picture failed ("Failed to allocate [2400 x 1080]"): the screen stopped halfway through the
   # turn. Never turned: the server draws the turned layers itself, as it does while they move.
@@ -214,6 +219,9 @@ text_fixups = [
   # get their minor numbers in another order with each boot. Only that compare (cmp x9, x25 -> cmp x9, x9): inode, mtime and the code directory hash
   # still count. With launch-closures-kept.patch.
   "dyld_shared_cache_arm64.13,2c6a3c4,3f0119eb,3f0109eb",
+  # CMPhoto's surface pool (decoded photos): rows are a multiple of 64 bytes by default, not 16. Adreno's sampler reads no other rows, and a photo in
+  # 4:2:0 it cannot read is drawn by a shader of a thousand instructions a pixel instead of one fetch.
+  "dyld_shared_cache_arm64.13,47001b0,09028052,09088052",
 ]
 
 [payload.adt]

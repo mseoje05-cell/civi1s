@@ -1,120 +1,3 @@
-diff --git a/scripts/build-adreno-metal-bridge.py b/scripts/build-adreno-metal-bridge.py
-index aecd54c..29e43fb 100644
---- a/scripts/build-adreno-metal-bridge.py
-+++ b/scripts/build-adreno-metal-bridge.py
-@@ -89,21 +89,28 @@ if args.target == 'ios27':
-     cargo.extend(['-Z', 'build-std=std,panic_unwind'])
- # The translator source the runtime is built from (its pin and recorded patches), which keys the shader cache: shader priming keeps what it
- # finished while this stays the same (PrimeShaders.h).
--runtime_id = hashlib.sha256((PIN + '\n' + expected).encode()).hexdigest()[:32]
-+# A patch that says so in its first line changes no shader, so the cache outlives it.
-+keyed = ''.join(t for t in (patch.read_text() for patch in PATCHES) if not t.startswith('Keeps the shader cache'))
-+runtime_id = hashlib.sha256((PIN + '\n' + keyed).encode()).hexdigest()[:32]
- env = dict(os.environ, NMB_RUNTIME_ID=runtime_id, NMB_FIXTURE_AIR=str(air), NMB_FC_AIR=str(fc_air),
-            NMB_SCANOUT_AIR=str(scanout_air), IPHONEOS_DEPLOYMENT_TARGET='27.0' if args.target == 'ios27' else '17.0',
-            MACOSX_DEPLOYMENT_TARGET='14.0')
- if args.target == 'ios27':
-     env['RUSTC_BOOTSTRAP'] = '1'
--target_dir = ROOT / 'build/m2v-target'
--log = out / ('build-%s.log' % args.target)
-+variant = os.environ.get('UNIXNU_M2V_VARIANT', '')   # a second build beside the usual one, to compare
-+target_dir = ROOT / ('build/m2v-target' + variant)
-+log = out / ('build-%s%s.log' % (args.target, variant))
- with log.open('w') as stream:
-     result = subprocess.run(cargo + ['build', '--release', '--manifest-path', manifest, '--target', triple,
-                              '--target-dir', target_dir], env=env, stdout=stream, stderr=subprocess.STDOUT, timeout=1800)
- if result.returncode:
-     raise SystemExit(log.read_text()[-6000:])
- library = target_dir / triple / 'release/libadreno_metal_bridge.a'
--final = out / args.target / 'libadreno_metal_bridge.a'
-+final = out / (args.target + variant) / 'libadreno_metal_bridge.a'
- final.parent.mkdir(exist_ok=True)
- shutil.copyfile(library, final)
-+if 'profile-generate' in env.get('CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS', ''):
-+    # rustc leaves its profile runtime out of a static library.
-+    runtime = next(Path(os.environ['RUSTUP_HOME']).glob('toolchains/1.98.0-*/lib/rustlib/%s/lib/libprofiler_builtins-*.rlib' % triple))
-+    subprocess.run(['xcrun', 'libtool', '-static', '-no_warning_for_no_symbols', '-o', final, library, runtime], check=True)
- print('PASS: native Metal bridge static library for %s (%d bytes); translator %s' % (args.target, final.stat().st_size, PIN[:12]))
-diff --git a/scripts/build-adreno-metal-plugin.py b/scripts/build-adreno-metal-plugin.py
-index 85348b7..c94031f 100644
---- a/scripts/build-adreno-metal-plugin.py
-+++ b/scripts/build-adreno-metal-plugin.py
-@@ -63,7 +63,7 @@ if OUT.exists():
- bundle.mkdir(parents=True)
- sdk = subprocess.check_output(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], text=True).strip()
- base = ['xcrun', 'clang', '-target', 'arm64e-apple-ios27.0' if IOS27 else 'arm64-apple-ios17.0', '-isysroot', sdk, '-O2', '-g', '-Wall', '-Wextra', '-Werror',
--        '-fstack-protector-strong']
-+        '-fstack-protector-strong'] + os.environ.get('UNIXNU_GPU_CFLAGS', '').split()
- if os.environ.get('UNIXNU_RECORD_HASHES', '1') == '0':
-     metal_build_id = subprocess.check_output(
-         ['git', '-C', str(ROOT / 'drivers/AdrenoMetal'), 'rev-parse', 'HEAD'], text=True).strip()
-@@ -129,7 +129,7 @@ subprocess.run([*(['xcrun', 'clang++'] + base[2:]), '-std=c++17', '-fobjc-arc',
-                 *board_options, '-I', gpu_abi_dir, '-I', ROOT / 'kits/AdrenoPM4', '-I', VULKAN_INCLUDE, '-I', ROOT / 'build/turnip-smoke',
-                 '-x', 'objective-c++', ROOT / 'drivers/AdrenoMetal/NativeAdrenoMetalPlugin.mm',
-                 ROOT / 'drivers/AdrenoMetal/NativeBridgeMetalFrontend.mm', '-x', 'none', pm4, BRIDGE,
--                *link_extra, '-Wl,-dead_strip', *prime_section, '-lobjc', '-framework', 'Foundation', '-framework', 'Metal', '-framework', 'IOSurface', '-o', exe],
-+                *link_extra, *os.environ.get('UNIXNU_PLUGIN_LDFLAGS', '').split(), '-Wl,-dead_strip', *prime_section, '-lobjc', '-framework', 'Foundation', '-framework', 'Metal', '-framework', 'IOSurface', '-o', exe],
-                check=True)
- if IOS27:
-     subprocess.run(['python3', ROOT / 'scripts/rust-pac-rewrite.py', exe, OUT / 'NativeAdrenoMetal.map', 'libadreno_metal_bridge_pac.a'], check=True)
-diff --git a/scripts/build-turnip-darwin.py b/scripts/build-turnip-darwin.py
-index e82f300..5a4cd43 100644
---- a/scripts/build-turnip-darwin.py
-+++ b/scripts/build-turnip-darwin.py
-@@ -50,7 +50,7 @@ if args.target in ('ios', 'ios27'):
-     sdk = read(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'])
-     find = lambda tool: read(['xcrun', '--sdk', 'iphoneos', '--find', tool])
-     triple = 'arm64e-apple-ios27.0' if args.target == 'ios27' else 'arm64-apple-ios17.0'
--    flags = ['-target', triple, '-isysroot', sdk, '-fstack-protector-strong']
-+    flags = ['-target', triple, '-isysroot', sdk, '-fstack-protector-strong'] + (os.environ.get('UNIXNU_GPU_CFLAGS', '') + ' ' + os.environ.get('UNIXNU_TU_CFLAGS', '')).split()
-     cross = ROOT / ('build/mesa-tu-%s.cross' % args.target)
-     cross.parent.mkdir(exist_ok=True)
-     cross.write_text(
-@@ -67,6 +67,9 @@ if args.target in ('ios', 'ios27'):
-     options += ['-Dlibunwind=disabled', '-Dlmsensors=disabled', '-Dvalgrind=disabled', '-Dexpat=disabled',
-                 '-Dzstd=disabled', '-Dbuildtype=release', '-Db_ndebug=true']
-     env.update(CC=find('clang'), CXX=find('clang++'), CFLAGS='', CXXFLAGS='', CPPFLAGS='', LDFLAGS='')
-+    # A build directory that is there keeps its first arguments: other ones (UNIXNU_GPU_CFLAGS, a profile's) are options of this run.
-+    options += ['-D%s=%r' % (k, flags + (os.environ.get('UNIXNU_GPU_LDFLAGS', '').split() if 'link' in k else []))
-+                for k in ('c_args', 'cpp_args', 'c_link_args', 'cpp_link_args')]
- else:
-     env.update(CC='/usr/bin/clang', CXX='/usr/bin/clang++')
- # Bind raw variant layout and code to every actual source edit, untracked
-@@ -111,9 +114,11 @@ if record_hashes:
-     build_id = hashlib.sha256(json.dumps(dict(mesa_revision=pins['mesa']['commit'], source_diff_sha256=profile['source_diff_sha256'],
-                                               extra_sources=source_extras), sort_keys=True).encode()).hexdigest()[:40]
- else:
--    # The committed core revision owns the Mesa pin and every applied patch.
--    # Its identity keeps caches stable across rebuilds without reading file digests.
--    build_id = read(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'])
-+    # The compiler's source as it is, a patch not committed to the core included: with the core's revision here the phone went on
-+    # running the shaders an older compiler had made.
-+    build_id = hashlib.sha256(subprocess.check_output(['git', '-C', SOURCE, 'diff', 'HEAD', '--binary'])).hexdigest()[:40]
-+# Source that changes neither the shaders nor what a pipeline stores can keep the identity the phone's cache was made under.
-+build_id = os.environ.get('UNIXNU_TU_BUILD_ID') or build_id
- options += ['-Dtu-build-id=' + build_id]
- log = LOGS / ('mesa-tu-%s-configure.log' % args.target)
- with log.open('w') as stream:
-diff --git a/scripts/data/adreno-compiler-inputs.json b/scripts/data/adreno-compiler-inputs.json
-index 89af1a0..307cb7c 100644
---- a/scripts/data/adreno-compiler-inputs.json
-+++ b/scripts/data/adreno-compiler-inputs.json
-@@ -76,7 +76,14 @@
-     "patches/mesa/turnip-transient-attachments-in-gmem.patch",
-     "patches/mesa/turnip-gmem-swap-trace.patch",
-     "patches/mesa/turnip-thread-render-mode.patch",
--    "patches/mesa/turnip-gmem-memory-side-swap.patch"
-+    "patches/mesa/turnip-gmem-memory-side-swap.patch",
-+    "patches/mesa/turnip-a635-no-scalar-alu.patch",
-+    "patches/mesa/turnip-darwin-submit-thread-priority.patch",
-+    "patches/mesa/turnip-darwin-submit-resource-lookup.patch",
-+    "patches/mesa/turnip-pipeline-program-by-reference.patch",
-+    "patches/mesa/turnip-scanout-images.patch",
-+    "patches/mesa/turnip-darwin-idle-wakeups.patch",
-+    "patches/mesa/turnip-darwin-command-stream-cache.patch"
-   ],
-   "integer_fma_reference": {
-     "repository": "https://github.com/ucb-bar/berkeley-softfloat-3",
 diff --git a/patches/mesa/turnip-a635-no-scalar-alu.patch b/patches/mesa/turnip-a635-no-scalar-alu.patch
 new file mode 100644
 index 0000000..420e224
@@ -229,6 +112,32 @@ index 0000000..623ff6e
 +             if (deadline.tv_nsec >= 1000000000) {
 +                ++deadline.tv_sec;
 +                deadline.tv_nsec -= 1000000000;
+diff --git a/patches/mesa/turnip-darwin-ranges-past-a-bo.patch b/patches/mesa/turnip-darwin-ranges-past-a-bo.patch
+new file mode 100644
+index 0000000..025cc47
+--- /dev/null
++++ b/patches/mesa/turnip-darwin-ranges-past-a-bo.patch
+@@ -0,0 +1,20 @@
++diff --git a/src/freedreno/vulkan/tu_knl_darwin.cc b/src/freedreno/vulkan/tu_knl_darwin.cc
++--- a/src/freedreno/vulkan/tu_knl_darwin.cc
+++++ b/src/freedreno/vulkan/tu_knl_darwin.cc
++@@ -2673,6 +2673,16 @@
++ 
++       if (!bo || range->iova < bo->iova || range->iova + range->size > bo->iova + bo->size)
++          bo = darwin_lookup_bo_locked(retire, range->iova, range->size);
+++      if (!bo) {
+++         /* An image's planes are whole 4K pages, an imported photo's memory ends
+++          * where its rows do: a range that begins in a BO is of that BO. Taken
+++          * for an unknown address the submission counts as a writer of every
+++          * surface, the one on the panel too, and waits for it 200 ms.
+++          */
+++         bo = darwin_lookup_bo_locked(retire, range->iova, 1);
+++         if (bo)
+++            range->size = bo->iova + bo->size - range->iova;
+++      }
++       if (!bo) {
++          submit->fallback_reasons |= TU_RESOURCE_FALLBACK_DEVICE_ADDRESS;
++          continue;
 diff --git a/patches/mesa/turnip-darwin-submit-resource-lookup.patch b/patches/mesa/turnip-darwin-submit-resource-lookup.patch
 new file mode 100644
 index 0000000..79795ca
@@ -781,3 +690,121 @@ index 0000000..372a8da
 +       force_linear_tile = true;
 +    }
 + 
+diff --git a/scripts/build-adreno-metal-bridge.py b/scripts/build-adreno-metal-bridge.py
+index aecd54c..29e43fb 100644
+--- a/scripts/build-adreno-metal-bridge.py
++++ b/scripts/build-adreno-metal-bridge.py
+@@ -89,21 +89,28 @@ if args.target == 'ios27':
+     cargo.extend(['-Z', 'build-std=std,panic_unwind'])
+ # The translator source the runtime is built from (its pin and recorded patches), which keys the shader cache: shader priming keeps what it
+ # finished while this stays the same (PrimeShaders.h).
+-runtime_id = hashlib.sha256((PIN + '\n' + expected).encode()).hexdigest()[:32]
++# A patch that says so in its first line changes no shader, so the cache outlives it.
++keyed = ''.join(t for t in (patch.read_text() for patch in PATCHES) if not t.startswith('Keeps the shader cache'))
++runtime_id = hashlib.sha256((PIN + '\n' + keyed).encode()).hexdigest()[:32]
+ env = dict(os.environ, NMB_RUNTIME_ID=runtime_id, NMB_FIXTURE_AIR=str(air), NMB_FC_AIR=str(fc_air),
+            NMB_SCANOUT_AIR=str(scanout_air), IPHONEOS_DEPLOYMENT_TARGET='27.0' if args.target == 'ios27' else '17.0',
+            MACOSX_DEPLOYMENT_TARGET='14.0')
+ if args.target == 'ios27':
+     env['RUSTC_BOOTSTRAP'] = '1'
+-target_dir = ROOT / 'build/m2v-target'
+-log = out / ('build-%s.log' % args.target)
++variant = os.environ.get('UNIXNU_M2V_VARIANT', '')   # a second build beside the usual one, to compare
++target_dir = ROOT / ('build/m2v-target' + variant)
++log = out / ('build-%s%s.log' % (args.target, variant))
+ with log.open('w') as stream:
+     result = subprocess.run(cargo + ['build', '--release', '--manifest-path', manifest, '--target', triple,
+                              '--target-dir', target_dir], env=env, stdout=stream, stderr=subprocess.STDOUT, timeout=1800)
+ if result.returncode:
+     raise SystemExit(log.read_text()[-6000:])
+ library = target_dir / triple / 'release/libadreno_metal_bridge.a'
+-final = out / args.target / 'libadreno_metal_bridge.a'
++final = out / (args.target + variant) / 'libadreno_metal_bridge.a'
+ final.parent.mkdir(exist_ok=True)
+ shutil.copyfile(library, final)
++if 'profile-generate' in env.get('CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS', ''):
++    # rustc leaves its profile runtime out of a static library.
++    runtime = next(Path(os.environ['RUSTUP_HOME']).glob('toolchains/1.98.0-*/lib/rustlib/%s/lib/libprofiler_builtins-*.rlib' % triple))
++    subprocess.run(['xcrun', 'libtool', '-static', '-no_warning_for_no_symbols', '-o', final, library, runtime], check=True)
+ print('PASS: native Metal bridge static library for %s (%d bytes); translator %s' % (args.target, final.stat().st_size, PIN[:12]))
+diff --git a/scripts/build-adreno-metal-plugin.py b/scripts/build-adreno-metal-plugin.py
+index 85348b7..c94031f 100644
+--- a/scripts/build-adreno-metal-plugin.py
++++ b/scripts/build-adreno-metal-plugin.py
+@@ -63,7 +63,7 @@ if OUT.exists():
+ bundle.mkdir(parents=True)
+ sdk = subprocess.check_output(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], text=True).strip()
+ base = ['xcrun', 'clang', '-target', 'arm64e-apple-ios27.0' if IOS27 else 'arm64-apple-ios17.0', '-isysroot', sdk, '-O2', '-g', '-Wall', '-Wextra', '-Werror',
+-        '-fstack-protector-strong']
++        '-fstack-protector-strong'] + os.environ.get('UNIXNU_GPU_CFLAGS', '').split()
+ if os.environ.get('UNIXNU_RECORD_HASHES', '1') == '0':
+     metal_build_id = subprocess.check_output(
+         ['git', '-C', str(ROOT / 'drivers/AdrenoMetal'), 'rev-parse', 'HEAD'], text=True).strip()
+@@ -129,7 +129,7 @@ subprocess.run([*(['xcrun', 'clang++'] + base[2:]), '-std=c++17', '-fobjc-arc',
+                 *board_options, '-I', gpu_abi_dir, '-I', ROOT / 'kits/AdrenoPM4', '-I', VULKAN_INCLUDE, '-I', ROOT / 'build/turnip-smoke',
+                 '-x', 'objective-c++', ROOT / 'drivers/AdrenoMetal/NativeAdrenoMetalPlugin.mm',
+                 ROOT / 'drivers/AdrenoMetal/NativeBridgeMetalFrontend.mm', '-x', 'none', pm4, BRIDGE,
+-                *link_extra, '-Wl,-dead_strip', *prime_section, '-lobjc', '-framework', 'Foundation', '-framework', 'Metal', '-framework', 'IOSurface', '-o', exe],
++                *link_extra, *os.environ.get('UNIXNU_PLUGIN_LDFLAGS', '').split(), '-Wl,-dead_strip', *prime_section, '-lobjc', '-framework', 'Foundation', '-framework', 'Metal', '-framework', 'IOSurface', '-o', exe],
+                check=True)
+ if IOS27:
+     subprocess.run(['python3', ROOT / 'scripts/rust-pac-rewrite.py', exe, OUT / 'NativeAdrenoMetal.map', 'libadreno_metal_bridge_pac.a'], check=True)
+diff --git a/scripts/build-turnip-darwin.py b/scripts/build-turnip-darwin.py
+index e82f300..5a4cd43 100644
+--- a/scripts/build-turnip-darwin.py
++++ b/scripts/build-turnip-darwin.py
+@@ -50,7 +50,7 @@ if args.target in ('ios', 'ios27'):
+     sdk = read(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'])
+     find = lambda tool: read(['xcrun', '--sdk', 'iphoneos', '--find', tool])
+     triple = 'arm64e-apple-ios27.0' if args.target == 'ios27' else 'arm64-apple-ios17.0'
+-    flags = ['-target', triple, '-isysroot', sdk, '-fstack-protector-strong']
++    flags = ['-target', triple, '-isysroot', sdk, '-fstack-protector-strong'] + (os.environ.get('UNIXNU_GPU_CFLAGS', '') + ' ' + os.environ.get('UNIXNU_TU_CFLAGS', '')).split()
+     cross = ROOT / ('build/mesa-tu-%s.cross' % args.target)
+     cross.parent.mkdir(exist_ok=True)
+     cross.write_text(
+@@ -67,6 +67,9 @@ if args.target in ('ios', 'ios27'):
+     options += ['-Dlibunwind=disabled', '-Dlmsensors=disabled', '-Dvalgrind=disabled', '-Dexpat=disabled',
+                 '-Dzstd=disabled', '-Dbuildtype=release', '-Db_ndebug=true']
+     env.update(CC=find('clang'), CXX=find('clang++'), CFLAGS='', CXXFLAGS='', CPPFLAGS='', LDFLAGS='')
++    # A build directory that is there keeps its first arguments: other ones (UNIXNU_GPU_CFLAGS, a profile's) are options of this run.
++    options += ['-D%s=%r' % (k, flags + (os.environ.get('UNIXNU_GPU_LDFLAGS', '').split() if 'link' in k else []))
++                for k in ('c_args', 'cpp_args', 'c_link_args', 'cpp_link_args')]
+ else:
+     env.update(CC='/usr/bin/clang', CXX='/usr/bin/clang++')
+ # Bind raw variant layout and code to every actual source edit, untracked
+@@ -111,9 +114,11 @@ if record_hashes:
+     build_id = hashlib.sha256(json.dumps(dict(mesa_revision=pins['mesa']['commit'], source_diff_sha256=profile['source_diff_sha256'],
+                                               extra_sources=source_extras), sort_keys=True).encode()).hexdigest()[:40]
+ else:
+-    # The committed core revision owns the Mesa pin and every applied patch.
+-    # Its identity keeps caches stable across rebuilds without reading file digests.
+-    build_id = read(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'])
++    # The compiler's source as it is, a patch not committed to the core included: with the core's revision here the phone went on
++    # running the shaders an older compiler had made.
++    build_id = hashlib.sha256(subprocess.check_output(['git', '-C', SOURCE, 'diff', 'HEAD', '--binary'])).hexdigest()[:40]
++# Source that changes neither the shaders nor what a pipeline stores can keep the identity the phone's cache was made under.
++build_id = os.environ.get('UNIXNU_TU_BUILD_ID') or build_id
+ options += ['-Dtu-build-id=' + build_id]
+ log = LOGS / ('mesa-tu-%s-configure.log' % args.target)
+ with log.open('w') as stream:
+diff --git a/scripts/data/adreno-compiler-inputs.json b/scripts/data/adreno-compiler-inputs.json
+index 89af1a0..33c59a4 100644
+--- a/scripts/data/adreno-compiler-inputs.json
++++ b/scripts/data/adreno-compiler-inputs.json
+@@ -76,7 +76,15 @@
+     "patches/mesa/turnip-transient-attachments-in-gmem.patch",
+     "patches/mesa/turnip-gmem-swap-trace.patch",
+     "patches/mesa/turnip-thread-render-mode.patch",
+-    "patches/mesa/turnip-gmem-memory-side-swap.patch"
++    "patches/mesa/turnip-gmem-memory-side-swap.patch",
++    "patches/mesa/turnip-a635-no-scalar-alu.patch",
++    "patches/mesa/turnip-darwin-submit-thread-priority.patch",
++    "patches/mesa/turnip-darwin-submit-resource-lookup.patch",
++    "patches/mesa/turnip-pipeline-program-by-reference.patch",
++    "patches/mesa/turnip-scanout-images.patch",
++    "patches/mesa/turnip-darwin-idle-wakeups.patch",
++    "patches/mesa/turnip-darwin-command-stream-cache.patch",
++    "patches/mesa/turnip-darwin-ranges-past-a-bo.patch"
+   ],
+   "integer_fma_reference": {
+     "repository": "https://github.com/ucb-bar/berkeley-softfloat-3",

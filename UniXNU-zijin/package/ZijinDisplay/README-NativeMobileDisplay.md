@@ -24,11 +24,9 @@ waits for writes to the surface's physical backing and prevents later GPU writes
 while DPU scans it. A successful switch releases the previous surface's
 reservation. CPU-produced surfaces are ready without a GPU writer dependency.
 
-During each prepared mapping, `mapBuffer` consumes whole 4 KiB pages from
-each contiguous range returned by [getPhysicalSegment](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/iokit/IOKit/IOMemoryDescriptor.h#L404-L414).
-Bounds, attributes and empty leaves are checked per page. No addresses are
-cached between frames. Sampled `T733 DPU surface: us` lines include `segments`,
-the number of lookups in this mapping, and `pages`, the page-walk time in µs.
+During each prepared mapping, `mapBuffer` looks a 16 KiB CPU page up once for
+its four 4 KiB leaves. No addresses are cached between frames. In sampled
+`T733 DPU surface: us` lines `pages` is the page-walk time in µs.
 
 Linked into XNU by `unixnu build kernel`.
 
@@ -90,4 +88,4 @@ python3.12 tools/frame-profile.py private/bilibili-off.log --last 180
 - `cadence_us` 对比合成开始、交换提交、请求呈现和 DPU 观测的间隔。按 120 Hz 周期就近分组，`one` 约 8.33 ms，`two` 约 16.67 ms，`three_plus` 至少约 2.5 个周期，`sub_half` 小于半周期。若前三项已集中在两周期，先核查上游节拍、合成负载和系统状态。它们无法单独证明 App 锁 60 fps。[Apple 对显示回调频率的说明](https://developer.apple.com/documentation/quartzcore/cadisplaylink/preferredframeraterange)
 - 若上游常为单周期而实际呈现不稳定，检查 `longest` 中每个长间隔末帧的 `stages_us`。`accepted_to_read_fence` 含排队，`producer_wait` 含等待命令到达和写入完成，`ready_to_submit` 含主动等候目标刷新与映射，`submit_to_observation` 含等待刷新和中断延迟。`writer_last_to_observed` 只采用可靠的直接写入记录，终点是 CPU 观察到完成的时间。各项可能重叠，不能相加或直接视为 GPU 执行时长。
 - `min_us`、`max_us` 根据相邻两帧的呈现上下界并计入微秒取整得到。`minimum_over_8_33ms`、`minimum_over_16_67ms` 仅统计间隔下界已超过相应预算的次数。既有 FrameInfo 通知有提前量，不能将请求时间直接当作显示时间。
-- 对照相同负载下的原版和另行构建的候选内核，检查抽样日志的 `segments`、`pages` 和 `submit`，再比较长间隔和 p95。记录同一轮可用的 DVFS 与温控读数。出现花屏、显示回退、DPU 错误或超时应停止测试并保留日志。宿主验证命令为 `python3.12 -m unittest discover -v`，页映射用例需要 C++17 编译器。
+- 对照相同负载下的原版和另行构建的候选内核，检查抽样日志的 `pages` 和 `submit`，再比较长间隔和 p95。记录同一轮可用的 DVFS 与温控读数。出现花屏、显示回退、DPU 错误或超时应停止测试并保留日志。宿主验证命令为 `python3.12 -m unittest discover -v`。

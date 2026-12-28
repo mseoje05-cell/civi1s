@@ -18,6 +18,8 @@
 #include "ZijinTouch.h"
 
 extern "C" {
+void zijin_display_touch(void);
+void zijin_gpu_touch_begin(void) __attribute__((weak));
 extern kern_return_t OSKextLoadKextWithIdentifier(const char *);
 void zijin_touch_hid_static_init(void) __asm__("__GLOBAL__sub_I_ZijinTouchHid.cpp");
 extern kmod_info_t g_kernel_kmod_info;
@@ -306,6 +308,12 @@ class ZijinTouchHid : public IOHIDDevice {
         IOBufferMemoryDescriptor *buffer = IOBufferMemoryDescriptor::withBytes(report, sizeof(report), kIODirectionNone);
         if (!buffer) {
             return kIOReturnNoMemory;
+        }
+        if (count) {
+            zijin_display_touch();
+            if (!self->previous.active && zijin_gpu_touch_begin) {
+                zijin_gpu_touch_begin();
+            }
         }
         IOReturn result = self->handleReport(buffer, 0, 0);
         buffer->release();

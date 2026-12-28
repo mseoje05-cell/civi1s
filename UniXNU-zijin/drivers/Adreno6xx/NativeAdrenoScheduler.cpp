@@ -32,10 +32,7 @@ struct NativeAdrenoSurfaceRead {
  * stores the matching GPU mapping generations and byte intervals. Active DPU
  * reads borrow these records; map and unmap callbacks maintain them. */
 struct NativeAdrenoSurfaceBacking {
-    struct Segment {
-        uint64_t physical;
-        size_t bytes;
-    };
+    using Segment=NativeAdrenoPhysicalSegment;
     struct Range {
         uint64_t handle;
         size_t first,bytes;
@@ -927,6 +924,14 @@ IOReturn NativeAdrenoScheduler::acquireBacking(IOMemoryDescriptor *memory,
         releaseBacking(backing);
         return status;
     }
+    for(size_t at=1;at<backing->segmentCount;++at) {   /* by address, for mappingAdded */
+        const auto segment=backing->segments[at];
+        size_t to=at;
+        for(;to && backing->segments[to-1].physical>segment.physical;--to) {
+            backing->segments[to]=backing->segments[to-1];
+        }
+        backing->segments[to]=segment;
+    }
     *out=backing;
     return kIOReturnSuccess;
 }
@@ -993,25 +998,30 @@ IOReturn NativeAdrenoScheduler::mappingAdded(uint64_t handle)
         if (!backing) {
             continue;
         }
-        for(size_t at=0;at<backing->segmentCount;++at) {
-            const auto &segment=backing->segments[at];
-            struct AddedMapping {
-                NativeAdrenoScheduler *scheduler;
-                NativeAdrenoSurfaceBacking *backing;
-                uint64_t handle;
-                IOReturn status;
-            } query{this,backing,handle,kIOReturnSuccess};
-            const IOReturn status=vm_->visitPhysicalAliases(segment.physical,segment.bytes,
-                [](void *context,uint64_t mapped,size_t offset,size_t length)->bool {
-                    auto &query=*static_cast<AddedMapping *>(context);
-                    if(mapped==query.handle) {
-                        query.status=query.scheduler->addBackingRange(query.backing,mapped,offset,length);
-                    }
-                    return query.status!=kIOReturnSuccess;
-                },&query);
-            if(status) {
-                return query.status?query.status:status;
+        struct AddedMapping {
+            NativeAdrenoScheduler *scheduler;
+            NativeAdrenoSurfaceBacking *backing;
+            uint64_t handle;
+            IOReturn status;
+        } query{this,backing,handle,kIOReturnSuccess};
+        const auto visit=[](void *context,uint64_t mapped,size_t offset,size_t length)->bool {
+            auto &query=*static_cast<AddedMapping *>(context);
+            if(mapped==query.handle) {
+                query.status=query.scheduler->addBackingRange(query.backing,mapped,offset,length);
             }
+            return query.status!=kIOReturnSuccess;
+        };
+        /* Every buffer a process makes comes here. Asking the tree of all mappings about each page of each surface shown
+         * took milliseconds, with the encoder of an app's opening waiting for a few dozen buffers. */
+        IOReturn status=vm_->visitMappingSegments(handle,backing->segments,backing->segmentCount,visit,&query);
+        for(size_t at=0;status==kIOReturnUnsupported && at<backing->segmentCount;++at) {
+            const auto &segment=backing->segments[at];
+            if((status=vm_->visitPhysicalAliases(segment.physical,segment.bytes,visit,&query))==kIOReturnSuccess && at+1<backing->segmentCount) {
+                status=kIOReturnUnsupported;
+            }
+        }
+        if(status) {
+            return query.status?query.status:status;
         }
     }
     return kIOReturnSuccess;

@@ -572,10 +572,10 @@ touch_thread(__unused void *parameter, __unused wait_result_t result)
 		if (latched) {
 			wr(GPIO_INTR_STATUS(PIN_INT), 0);
 		}
-		if (latched || !gpio_get(PIN_INT) || ++idle >= 20) {    /* look anyway now and then, in case an edge was missed */
+		if (latched || !gpio_get(PIN_INT) || ++idle >= 40) {    /* keep the fallback SPI read at the old cadence */
 			idle = 0;
 			if (touch_report(&frame)) {
-				hot = 50;
+				hot = 100;
 				if (frame.active != before && shown < 40) {
 					shown++;
 					printf("touch: contacts %#x, first at %u, %u\n", frame.active, frame.x[0], frame.y[0]);
@@ -587,7 +587,8 @@ touch_thread(__unused void *parameter, __unused wait_result_t result)
 		if (hot) {
 			hot--;
 		}
-		zijin_pause(hot ? 2000 : 8000, 250);
+		/* One 240 Hz scan between idle checks, four checks per scan during a gesture. */
+		zijin_pause(hot ? 1000 : 4000, 250);
 	}
 }
 

@@ -602,6 +602,13 @@ void zijin_display_lead(uint32_t us) {
 // did not, and a video's pictures stayed 4, 3, 5 refreshes instead of 4, 4, 4: a picture that is ready early waits for its own refresh, while
 // others (two in a second) do come late: alone it would only cost time. USB command `hold 0|1|2` (never, so, always), which says how many waited.
 static uint32_t frameHold = 1, framesHeld = 0;
+// The HID work loop and the display work loop run on different cores.
+static uint64_t lastTouchTime;
+extern "C" void zijin_display_touch(void);
+void zijin_display_touch(void) {
+    __atomic_store_n(&lastTouchTime, mach_continuous_time(), __ATOMIC_RELAXED);
+}
+
 extern "C" void zijin_display_hold(uint32_t on);
 void zijin_display_hold(uint32_t on) {
     frameHold = on;
@@ -1004,8 +1011,17 @@ class NativeLegacyDisplay : public IOMobileFramebufferLegacy {
     // Pictures that are ready now for one refresh, now for the next, are all shown as late as the late ones: would this one, handed over now,
     // be shown before that? The panel's next signal then hands it over (surfaceTick).
     bool tooEarly(const OriginalLegacySwapRequest *request) {
-        const uint64_t meant = frameHold && vblankInterrupt && !vblankPaused && vsyncInterval ? meantFor(request) : 0;
-        const uint64_t now = mach_continuous_time(), next = lastVblank + vsyncInterval, second = vsyncInterval * vsyncHz;
+        if (!frameHold || !vblankInterrupt || vblankPaused || !vsyncInterval) {
+            return false;
+        }
+        // During a drag and the fling after it (UIKit's lasts one to two and a half seconds), a frame that is ready goes out at once: held ones
+        // cost a scrolling app a fifth of its frames (62, 56 to 77, 74 Hz). A video's cadence is looked after again two seconds after the finger.
+        const uint64_t touch = __atomic_load_n(&lastTouchTime, __ATOMIC_RELAXED);
+        const uint64_t now = mach_continuous_time(), second = vsyncInterval * vsyncHz;
+        if (frameHold == 1 && touch && now - touch < second * 2) {
+            return false;
+        }
+        const uint64_t meant = meantFor(request), next = lastVblank + vsyncInterval;
         if (!meant || meant >= next + vsyncInterval * 2) {
             return false;
         }

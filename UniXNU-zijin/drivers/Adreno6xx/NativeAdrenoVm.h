@@ -43,6 +43,10 @@ extern "C" int (*native_adreno_cached_read32)(uint64_t physical,uint32_t *value)
  * DRAM (a fresh uncached mapping) read it. A line that differs is cleaned and invalidated and DRAM read again: when DRAM then holds the
  * cached copy the line was dirty (*dirty), when DRAM is unchanged it was a stale clean copy (*stale). 0 on success. */
 extern "C" int (*native_adreno_line_audit)(uint64_t physical,size_t bytes,uint32_t *dirty,uint32_t *stale);
+struct NativeAdrenoPhysicalSegment {
+    uint64_t physical;
+    size_t bytes;
+};
 class NativeAdrenoVm final {
     struct PhysicalRange;
     struct MappingAlias;
@@ -222,6 +226,10 @@ public:
     /* Physical ranges are visited during display acquisition and map creation.
      * The callback receives the mapped handle and exact overlapping BO bytes. */
     IOReturn visitPhysicalAliases(uint64_t,size_t,
+        bool (*)(void *,uint64_t,size_t,size_t),void *) const;
+    /* The parts of one mapping whose memory lies in segments, which are sorted by
+     * address and disjoint. Unsupported for a mapping that holds a page twice. */
+    IOReturn visitMappingSegments(uint64_t handle,const NativeAdrenoPhysicalSegment *,size_t,
         bool (*)(void *,uint64_t,size_t,size_t),void *) const;
     /* The callback receives the same mapping and each static physical alias at
      * the translated BO interval. A conflict or exhausted query budget returns

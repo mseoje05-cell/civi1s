@@ -173,6 +173,10 @@ public:
     void poll();
     uint32_t waitMilliseconds() const;
     bool activityPending() const;
+    void kickActivity() {
+        __atomic_store_n(&activityKick_, 1, __ATOMIC_RELEASE);
+        thread_wakeup(&performanceWake);
+    }
     void dump() const;
     void gpuIdleCommand(const char *args);
     int readRegister(uint32_t reg,uint32_t *value) {
@@ -293,8 +297,7 @@ int A642LState::writeWptr(void *cookie,uint32_t value)
             const uint64_t previousUs = __atomic_exchange_n(&self->lastSubmissionUs_,
                 submittedUs, __ATOMIC_RELAXED);
             if (!previousUs || submittedUs - previousUs >= 50000) {
-                __atomic_store_n(&self->activityKick_, 1, __ATOMIC_RELEASE);
-                thread_wakeup(&performanceWake);
+                self->kickActivity();
             }
 
             return 0;
@@ -1863,6 +1866,15 @@ extern "C" void native_adreno_a6xx_dump_stats(void)
 extern "C" void zijin_gpu_display_wake(void)
 {
     thread_wakeup(&performanceWake);
+}
+
+// Start the normal 50 ms GPU/DDR boost before the first command buffer arrives.
+// Only the worker changes operating points and applies the thermal cap.
+extern "C" void zijin_gpu_touch_begin(void)
+{
+    if (state && (!zijin_resting || !zijin_resting())) {
+        state->kickActivity();
+    }
 }
 
 extern "C" void zijin_gpuidle_command(const char *args)

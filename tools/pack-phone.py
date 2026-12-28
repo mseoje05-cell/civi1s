@@ -14,7 +14,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parents[1]
 PROFILE = Path("zijin/ipados-17.7.11-21H461/zijin16k")
-KERNEL = "9e65282b9a1a1a9cd4c592e7b859369646c939b9ac214060227baeac8520239a"
+KERNEL = "3ad8b5b4452a840e245ff389061fbdaad4dbc95e83d1817a989b42be5c2ffe55"
 
 
 def sha(path):
@@ -24,7 +24,7 @@ def sha(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("workspace", type=Path, help="local unixnu-civi build with the K154 kernel")
+    parser.add_argument("workspace", type=Path, help="local unixnu-civi build with the K174 kernel")
     parser.add_argument("phone", type=Path, help="private directory of this phone's two sensor tar files")
     args = parser.parse_args()
     root, phone = args.workspace.resolve(), args.phone.resolve()
@@ -40,11 +40,11 @@ def main():
         (data, "8c2dd7cc98acbd43a20aa459b36df653b1398c14ebe2d8b263cf415f613c177e"),
         (fd, "cce3e902b09769dc9a4395fcddc93fc3fe6f55fe7d019559c614bf73020d0955"),
         (dtb, "ec38d2734383d775bd44f0665a0695cbc3363c3788f92b1ba1f714e1e5fc00f8"),
-        (gpu / "trust.bundle", "fd05ce312830a35decbaaceeefbea32ffe58b1c02f996b8cf337b45d1a33ff4f"),
+        (gpu / "trust.bundle", "60d9fb4ec230ac2c6c039c0e64d79c6fbfcc616e96d8419354cd864c4b1d855d"),
         (root / "UniXNU-zijin/board.toml", sha(HERE / "UniXNU-zijin/board.toml")),
     ]:
         if not path.is_file() or sha(path) != digest:
-            raise SystemExit(f"Missing or mismatched K154 build input: {path}")
+            raise SystemExit(f"Missing or mismatched K174 build input: {path}")
 
     seed = phone / ".chip-seed"
     if not seed.exists():

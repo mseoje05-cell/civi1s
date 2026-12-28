@@ -867,6 +867,44 @@ IOReturn NativeAdrenoVm::visitPhysicalAliases(uint64_t physical,size_t bytes,
         kIOReturnNoResources:kIOReturnSuccess;
 }
 
+IOReturn NativeAdrenoVm::visitMappingSegments(uint64_t handle,const NativeAdrenoPhysicalSegment *segments,size_t count,
+    bool (*visit)(void *,uint64_t,size_t,size_t),void *context) const
+{
+    const Mapping *record=find(handle);
+    if(!record || !segments || !visit) {
+        return kIOReturnBadArgument;
+    }
+    if(record->physical_count!=record->spans) {
+        return kIOReturnUnsupported;
+    }
+    size_t at=0;   /* the first segment that ends beyond the span: both run up in address */
+    for(size_t i=0;i<record->spans;++i) {
+        const auto &span=record->memory->spans()[record->physical_order[i]];
+        const auto before=[&](size_t k) {return segments[k].physical+segments[k].bytes<=span.physical;};
+        for(size_t step=1;at<count && before(at);) {
+            if(at+step<count && before(at+step)) {
+                at+=step;
+                step*=2;
+            } else {
+                ++at;
+                step=1;
+            }
+        }
+        if(at==count) {
+            break;
+        }
+        const uint64_t end=span.physical+span.bytes;
+        for(size_t k=at;k<count && segments[k].physical<end;++k) {
+            const uint64_t first=segments[k].physical>span.physical?segments[k].physical:span.physical;
+            const uint64_t limit=segments[k].physical+segments[k].bytes<end?segments[k].physical+segments[k].bytes:end;
+            if(visit(context,handle,size_t(span.offset+first-span.physical),size_t(limit-first))) {
+                return kIOReturnNoResources;
+            }
+        }
+    }
+    return kIOReturnSuccess;
+}
+
 IOReturn NativeAdrenoVm::holdJob(uint64_t handle)
 {
     if(!attached_ || poisoned_)return kIOReturnNotReady;
