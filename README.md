@@ -32,7 +32,9 @@ IPSW="$HOME/Downloads/iPad_Pro_HFR_17.7.11_21H461_Restore.ipsw"
 python3.12 tools/darwin.py build "$IPSW" private/darwin.img
 ```
 
-[系统盘生成器](tools/darwin.py) 从 IPSW 提取 OS 和 SystemOS，生成两张 VerifiedRoot 哈希表。完成时自动校验。已有文件可用 `python3.12 tools/darwin.py check private/darwin.img`。
+[系统盘生成器](tools/darwin.py) 从 IPSW 提取 OS 和 SystemOS。OS 解压时直接写入待校验的镜像，省去约 6.08 GB 的中间文件及其读回。生成两张 VerifiedRoot 哈希表并校验整包后，才会保存到目标路径。已有文件可用 `python3.12 tools/darwin.py check private/darwin.img`。
+
+在仓库根目录执行 `python3.12 -m unittest discover -v` 可用合成数据测试镜像生成和校验流程，无需 IPSW 或手机。测试模拟了 macOS 的 LZFSE 解压接口。
 
 | 文件 | SHA-256 |
 | --- | --- |

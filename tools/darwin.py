@@ -34,6 +34,21 @@ def check(path, expected=DIGEST):
     print(f"SHA-256 OK  {value}", flush=True)
 
 
+def chunk_sizes(size):
+    while size:
+        count = min(size, 8 * MIB)
+        yield count
+        size -= count
+
+
+def read_chunks(stream, size, name):
+    for count in chunk_sizes(size):
+        data = stream.read(count)
+        if len(data) != count:
+            raise SystemExit(f"Short read in {name}")
+        yield data
+
+
 def unpack_os(path):
     """Decode the three UDIF block types used in this pinned IPSW without attaching a disk."""
     decode = ctypes.CDLL("/usr/lib/libcompression.dylib").compression_decode_buffer
@@ -59,35 +74,66 @@ def unpack_os(path):
         for dest, size, kind, offset, packed in sorted(chunks):
             source.seek(offset)
             if kind == 2:
-                data = bytes(size)
+                parts = (bytes(n) for n in chunk_sizes(size))
             elif kind == 1:
-                data = source.read(packed)
+                parts = read_chunks(source, packed, "OS")
             elif kind == 0x80000007:
                 buf = ctypes.create_string_buffer(size)
                 if decode(buf, size, source.read(packed), packed, None, 0x801) != size:  # LZFSE
                     raise SystemExit(f"Failed to decompress OS block at {dest}")
-                data = buf.raw
+                parts = (memoryview(buf).cast("B"),)
             else:
                 raise SystemExit(f"Unsupported OS block {kind:#x}")
-            yield dest, data
+            for data in parts:
+                yield dest, data
+                dest += len(data)
 
 
-def write_window(image, stream, name, offset, size, table_at):
+def os_chunks(dmg, size):
+    """Join sector-aligned UDIF runs into whole VerifiedRoot blocks, except at EOF."""
+    pos = 0
+    tail = b""
+    for dest, data in unpack_os(dmg):
+        if dest != pos:
+            raise SystemExit(f"Missing OS data before {dest}")
+        pos += len(data)
+        # Keep checking the layout past the OS window, but exclude any padding.
+        if dest >= size:
+            continue
+        data = memoryview(data)[:size - dest]
+        if tail:
+            need = BLOCK - len(tail)
+            tail += data[:need]
+            if len(tail) < BLOCK:
+                continue
+            yield tail
+            data = data[need:]
+        end = len(data) // BLOCK * BLOCK
+        if end:
+            yield data[:end]
+        tail = bytes(data[end:])
+    if tail:
+        yield tail
+
+
+def write_window(image, chunks, name, offset, size, table_at):
+    """Write chunks aligned to BLOCK except for the final chunk of the window."""
     print(f"{name}: {size} bytes", flush=True)
     digest = hashlib.sha256()
     table = bytearray()
     image.seek(offset)
     left = size
-    while left:
-        want = min(left, 8 * MIB)
-        data = stream.read(want)
-        if len(data) != want:
-            raise SystemExit(f"Short read in {name}")
+    for chunk in chunks:
+        data = memoryview(chunk)
+        if len(data) > left:
+            raise SystemExit(f"Excess data in {name}")
         image.write(data)
         digest.update(data)
-        for pos in range(0, want, BLOCK):
+        for pos in range(0, len(data), BLOCK):
             table.extend(hashlib.sha256(data[pos:pos + BLOCK]).digest())
-        left -= want
+        left -= len(data)
+    if left:
+        raise SystemExit(f"Short read in {name}")
     image.seek(table_at)
     image.write(table)
     return ((name, offset, size, 512, 1, digest.digest()),
@@ -105,20 +151,14 @@ def build(ipsw, output):
         # Only OS is compressed. SystemOS is a raw disk and can be streamed from the IPSW.
         with source.open(WINDOWS[0][1]) as incoming, dmg.open("wb") as out:
             shutil.copyfileobj(incoming, out, 8 * MIB)
-        os_disk = Path(folder) / "OS.raw"
-        with os_disk.open("wb") as stream:
-            for dest, data in unpack_os(dmg):
-                if stream.tell() != dest:
-                    raise SystemExit(f"Missing OS data before {dest}")
-                stream.write(data)
-        dmg.unlink()
         with raw.open("wb") as image:
             image.truncate(SIZE)
-            with os_disk.open("rb") as stream:
-                os_win, os_table = write_window(image, stream, "OS", *WINDOWS[0][2:])
-            os_disk.unlink()
+            os_data = os_chunks(dmg, WINDOWS[0][3])
+            os_win, os_table = write_window(image, os_data, "OS", *WINDOWS[0][2:])
+            dmg.unlink()
             with source.open(WINDOWS[1][1]) as stream:
-                sys_win, sys_table = write_window(image, stream, "SystemOS", *WINDOWS[1][2:])
+                sys_data = read_chunks(stream, WINDOWS[1][3], "SystemOS")
+                sys_win, sys_table = write_window(image, sys_data, "SystemOS", *WINDOWS[1][2:])
             head = bytearray(BLOCK)
             struct.pack_into("<8sIIQ", head, 0, b"SHNGROOT", 2, 4, SIZE)
             for i, (name, *entry) in enumerate((os_win, sys_win, os_table, sys_table)):
@@ -188,7 +228,7 @@ def flash(path, serial):
     print("fastboot reported success. No readback performed. No boot slot changed.")
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
     create = actions.add_parser("build")
@@ -200,7 +240,7 @@ if __name__ == "__main__":
     write.add_argument("serial")
     write.add_argument("image", type=Path)
     write.add_argument("--overwrite-darwin", action="store_true", required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.action == "build":
         build(args.ipsw, args.image)
     elif args.action == "check":
@@ -209,3 +249,7 @@ if __name__ == "__main__":
         preflight(args.serial)
     elif args.action == "flash":
         flash(args.image, args.serial)
+
+
+if __name__ == "__main__":
+    main()
