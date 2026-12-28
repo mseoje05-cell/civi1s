@@ -1,0 +1,28 @@
+TrollStore's helper runs once at every boot: a fifth read-only union view of the add-on, over aggregated's directory.
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -7225,6 +7225,8 @@
+ volatile int native_gpu_addon3_status = -1;
+ volatile int native_gpu_addon4_stage = 0;
+ volatile int native_gpu_addon4_status = -1;
++volatile int native_gpu_addon5_stage = 0;
++volatile int native_gpu_addon5_status = -1;
+ static void
+ native_gpu_addon_mount(proc_t p, user_addr_t scratch, user_addr_t offset, const char *source, size_t source_size,
+     const char *point, size_t point_size, const char *visible, const char *own, volatile int *stage, volatile int *status)
+@@ -7688,6 +7690,15 @@
+ 	    "/System/Library/Audio/Plug-Ins/HAL/BuiltinAudioPlugin.driver", "/System/Library/Audio/Plug-Ins/HAL/ZijinAudio.driver/Info.plist",
+ 	    &native_gpu_addon4_stage, &native_gpu_addon4_status);
+ 	printf("audio: the plug-in's view: stage %d status %d\n", native_gpu_addon4_stage, native_gpu_addon4_status);
++	/* TrollStore's helper in place of aggregated, which reports usage statistics once at boot: launchd takes jobs only from its own
++	 * list, and this one runs in the user's session, where LaunchServices is. */
++	static const char startup_source[] = "/private/var/ngpu/startup", startup_point[] =
++	    "/System/Library/PrivateFrameworks/AggregateDictionary.framework/Support";
++	native_gpu_addon_mount(p, scratch, 0xa00, startup_source, sizeof(startup_source), startup_point, sizeof(startup_point),
++	    "/System/Library/PrivateFrameworks/AggregateDictionary.framework/Support/addaily",
++	    "/System/Library/PrivateFrameworks/AggregateDictionary.framework/Support/aggregated", &native_gpu_addon5_stage,
++	    &native_gpu_addon5_status);
++	printf("startup helper: the view: stage %d status %d\n", native_gpu_addon5_stage, native_gpu_addon5_status);
+ 	native_cryptex_os_view(p, scratch);
+ 	native_gestalt_cache_drop(p, scratch);
+ 	native_ls_store_drop(p, scratch);

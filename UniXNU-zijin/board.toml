@@ -1,0 +1,260 @@
+schema_version = 2
+
+# System kernel: verified iPadOS root in the darwin partition (sda34), persistent Data, text console. Display, input and GPU follow.
+[board]
+name = "zijin"
+soc = "SM7325"
+soc_source = "sm7325"
+os_profile = "ipados-17.7.11-21H461"
+description = "Xiaomi Civi 1S (zijin, 2109119BC)"
+kit = "zijin"
+
+[arch]
+page_size = 4096
+
+[components]
+include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "VerifiedRoot", "SoftwareAES", "RamBlock", "NativeUfs", "NativeUsbDebug", "AppleKeyStoreState",
+  "Adreno6xx", "AdrenoPM4", "AdrenoFirmware", "ArmSmmu4K"]
+
+[device_tree]
+source = "device:dts/zijin.dts"
+include_dirs = ["soc:dts"]
+
+[kernel]
+defconfig = "zijin_defconfig"
+config_fragments = ["arch:configs/common.config", "soc:configs/sm7325.config", "os:configs/ipados.config"]
+patch_series = [
+  "arch:patches/xnu/series",
+  "device:patches/xnu/pre-soc.series",
+  "soc:patches/xnu/series",
+  "os:patches/xnu/series",
+  "device:patches/xnu/series",
+]
+archives = [
+  "build-corecrypto-14.py",
+  "build-corecrypto-14.py --namespace",
+  "component:ArmDTPlatform",
+  "component:ArmCpu",
+  "build-root-policy-archive.py --tree . --policies ../../../../ipsw/21H461/policies --output build/verified-root",
+  "component:SoftwareAES",
+  "build-software-aes-bindings.py",
+  "build-native-ufs.py --bindings ../../../../ipsw/21H461/bindings",
+  "build-platform-power.py --tree . --kernelcache ../../../../ipsw/21H461/kernelcache.decompressed --slide=-0x1000000",
+  "build-software-display.py --tree . --kernelcache ../../../../ipsw/21H461/kernelcache.decompressed --layout ../../../../ipsw/21H461/bindings/kernel.json",
+  "build-touch.py --tree . --kernelcache ../../../../ipsw/21H461/kernelcache.decompressed --layout ../../../../ipsw/21H461/bindings/kernel.json",
+  "build-gpu.py --tree . --layout ../../../../ipsw/21H461/bindings/kernel.json",
+  "build-wifi.py --tree .",
+  "build-sensors.py --tree .",
+  "build-video.py --tree .",
+  "build-haptic.py --tree .",
+  "build-libpthread-kernel.py",
+]
+
+[kernel.embedded_components]
+NativeUfs = "build-native-ufs.py --bindings ../../../../ipsw/21H461/bindings"
+RamBlock = "build-native-ufs.py --bindings ../../../../ipsw/21H461/bindings"
+AppleKeyStoreState = "build-software-display.py --tree . --kernelcache ../../../../ipsw/21H461/kernelcache.decompressed --layout ../../../../ipsw/21H461/bindings/kernel.json"
+
+# The darwin partition (GPT entry 34). The tools print "flash userdata": on this phone that is Android's data, never use it.
+[userdata]
+first_lba = 40886272
+last_lba = 61857786
+lba_bytes = 4096
+
+[firmware]
+config = "zijin"
+dsc = "Platforms/Xiaomi/zijinPkg/zijin.dsc"
+fd = "Build/zijinPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
+packages = [
+  "{uefi}/Platforms/Xiaomi", "{tree}/package", "{tree}/drivers/DarwinBoot", "{edk2}",
+  "{uefi}/Common/Mu", "{uefi}/Common/Mu_OEM_Sample",
+  "{uefi}/Silicon/Qualcomm", "{uefi}/Silicon/Silicium",
+]
+
+[firmware.defines]
+DEVICE_MODEL = "0"
+ENABLE_SECUREBOOT = "0"
+
+[payload]
+volume = "ZIJINESP"
+size_mib = 96
+loader = "firmware"
+title = "UniXNU"
+panic_screen = true
+kernel_args = ["-v", "vc-text=1", "debug=0x14e", "cpus=8", "smp=1", "armcpu-edge=1", "armcpu-redist-ipi=1", "armcpu-self-ipi=1", "armcpu-diagnostics=1", "kt_fixed_zones=120", "pmgr=2", "sheng-pmgr=2", "native-usb-debug=1", "native-ufs-root=1", "sheng-data-persist=2",
+  "disable-watchdogd=1", "disable-commcenter=1", "offline-mobile-graphics-load=1", "offline-legacy-register=1", "offline-legacy-phase=4", "offline-legacy-gop=1",
+  "offline-legacy-unit-scale=2", "offline-legacy-pm=1", "offline-legacy-validate=1", "offline-legacy-transfer=1", "offline-legacy-cpu-present=1",
+  "offline-key-events=1", "sheng-aks=1", "sheng-vsync=120", "fb-writecombine=1", "zijin-touch=1", "zijin-keys=1", "noidle=1", "zijin-cpu-dvfs=1", "staged-apps=1", "t733-managed-rt-normal=1", "t733-dpu-scanout=1", "native-adreno-a6xx=1", "no-lc=1", "wifi=1", "adsp=1", "zijin-video=4", "appsync=1", "zijin-clock=1797043058", "armcpu-psci-idle=1", "zijin-gpu-idle=1", "sensors=4", "haptic=5"]
+# Exact 21H461 instructions, from the SM-T733 board (CPU rendering, no FairPlay hardware, no DC ZVA on surfaces); see its board.toml.
+text_fixups = [
+  # 21H461 QuartzCore IOMFBDisplay::copy_surface: select GPU copy for clones (no IOSurfaceAccelerator).
+  "dyld_shared_cache_arm64.03,2939f84,08456839,28008052",
+  "dyld_shared_cache_arm64.03,293a098,a8090037,1f2003d5",
+  # 21H461 SpotlightUIShared +[SUIUtilities prewarmVisionForImageDerivedColors]: return at once. Every Spotlight start loaded Vision's
+  # image analyzer (colours behind result cards) on the GPU, there being no neural engine: 900 MB and 3 s of a core.
+  "dyld_shared_cache_arm64.39,4d532ec,fd7bbfa9,c0035fd6",
+  # 21H461 objc_msgSend, objc_msgSendSuper2: a method-cache hit whose function still reads 0 is read again. They load function and selector
+  # with one LDP that Apple's cores keep whole; an A55 reads the halves apart, and the call went to the class itself. (scratch/msgsend.py)
+  "dyld_shared_cache_arm64.01,76c34,61000054310210ca20021fd6091c00b4,81000054f1feffb4310210ca20021fd6",
+  "dyld_shared_cache_arm64.01,76c44,bf010aeb22ffff544db14b8b4c110c8b,e91b00b4bf010aeb02ffff544db14b8b",
+  "dyld_shared_cache_arm64.01,76c64,a0114cfa,a0114afa",
+  "dyld_shared_cache_arm64.01,76e6c,61000054310210ca20021fd6490a00b4,81000054f1feffb4310210ca20021fd6",
+  "dyld_shared_cache_arm64.01,76e7c,bf010aeb22ffff544db14b8b4c110c8b,290a00b4bf010aeb02ffff544db14b8b",
+  "dyld_shared_cache_arm64.01,76e9c,a0114cfa,a0114afa",
+  "dyld_shared_cache_arm64.15,421e8bc,28ad1bb0008544f9,c0035fd6008544f9",
+  "dyld_shared_cache_arm64.13,1b05bec,44008052,24008052",
+  "dyld_shared_cache_arm64.13,1b05b08,44008052,24008052",
+  "dyld_shared_cache_arm64.29,1f55b9c,010400a8,35000014",
+  "dyld_shared_cache_arm64.07,2e2cf98,20008052,00008052",
+  "dyld_shared_cache_arm64.11,34f8c7c,eb2bb96de923016d,e00302aaf6fcd614",
+  "dyld_shared_cache_arm64.11,34f8da4,ff0302d1eb2b016d,e00302aaacfcd614",
+  "dyld_shared_cache_arm64.11,34f19fc,686d25d008a189b9,00008052c0035fd6",
+  "lockdownd,2c4a8,61008052,61228052",
+  "lockdownd,2c4b4,05008052,05718252",
+  "lockdownd,2c704,61008052,61228052",
+  "lockdownd,2c710,05008052,05718252",
+  "lockdownd,2c888,61008052,61228052",
+  "lockdownd,2c894,05008052,05718252",
+  "lockdownd,2ca3c,61008052,61228052",
+  "lockdownd,2ca48,05008052,05718252",
+  "dyld_shared_cache_arm64.31,40c448,4001899ac2fc1736e7ffff17,4001899ae8ffff17e7ffff17",
+  "dyld_shared_cache_arm64.03,27cfe84,f39c35f060423839c0010034,f39c35f07f423839c0010034",
+  "dyld_shared_cache_arm64.03,27cfebc,e8079f1a68423839e80740f9,e8079f1a7f423839e80740f9",
+  "dyld_shared_cache_arm64.03,272df00,08a2359000813039e00313aa,08a235901f813039e00313aa",
+  "dyld_shared_cache_arm64.03,272dea4,08a2359000412539e00313aa,08a235901f412539e00313aa",
+  "dyld_shared_cache_arm64.03,28d6ae4,490932b028013b39fd7bc1a8,490932b03f013b39fd7bc1a8",
+  "dyld_shared_cache_arm64.03,28d7b7c,4809329000813b39fd7bc1a8,480932901f813b39fd7bc1a8",
+  "dyld_shared_cache_arm64.03,28d7ce0,2900805209c12339c0035fd6,290080521fc12339c0035fd6",
+  "BTAudioHALPlugin,38bec,ffc300d1f44f01a9,000080d2c0035fd6",
+  # Apple's 24 MHz counter is a constant (a double) in the audio libraries; ours runs at 19.2 MHz. With theirs the HAL's timeline did not match the
+  # device's and was laid anew every 65536 frames: a gap in the sound every 1.37 s. CoreAudio, caulk, AudioToolbox, AudioToolboxCore, libEmbeddedSystemAUs.
+  "dyld_shared_cache_arm64.17,331f908,0000000060e37641,00000000804f7241",
+  "dyld_shared_cache_arm64.29,48828f0,0000000060e37641,00000000804f7241",
+  "dyld_shared_cache_arm64.11,5356a18,0000000060e37641,00000000804f7241",
+  "dyld_shared_cache_arm64.05,6338de8,0000000060e37641,00000000804f7241",
+  "dyld_shared_cache_arm64.35,2b1aa18,0000000060e37641,00000000804f7241",
+  # The status bar of an iPad with rounded corners is 24 pt high, its text 16 pt from the sides. Our corners are 49 pt and the camera's hole ends at 48:
+  # 54 pt as in Android (apps start below the hole), text on the hole's line, 25 pt from the sides. UIKitCore (apps), SystemStatusUI (home screen).
+  "dyld_shared_cache_arm64.03,368d9b8,1f00007101107e1e201c601e,280680520001621e1f2003d5",
+  "dyld_shared_cache_arm64.03,40f41c8,0010671ec0035fd6,6809e8d206000014",
+  "dyld_shared_cache_arm64.03,40f41d8,0010661ec0035fd6,4808e8d202000014",
+  "dyld_shared_cache_arm64.03,40f42e4,e003679e0110661ee203679e03d0651e,e003679e0130671ee203679e0330671e",
+  "dyld_shared_cache_arm64.25,130bdc0,0010671ec0035fd6,6809e8d206000014",
+  "dyld_shared_cache_arm64.25,130bdd0,0010661ec0035fd6,4808e8d202000014",
+  # SpringBoardHome takes the 540 pt wide screen for a 768 pt iPad's: narrower sides (40 and 28 pt), or the home screen's widgets overlap.
+  "dyld_shared_cache_arm64.25,13dac74,86c5ff971f000071680080521b119f9a,8808e8d20c01679e0f01679e7b008052",
+  "dyld_shared_cache_arm64.25,13dabd0,afc5ff971f000071680080521b119f9a,8807e8d20c01679e0f01679e7b008052",
+  # The motor. "closed-loop" below makes every haptics client ask, but the virtual audio device knows no motor of this iPad: it threw while it started
+  # (ActuatorSettingsFactory_Aspen) and nothing had sound. Its four questions are answered no: it starts as it does without a motor, and the haptic
+  # server plays on our plug-in's device itself (hal/ZijinAudio.c). The server's preset, which the iPad lacks: system/haptic/tunings, next to the plug-in.
+  "VirtualAudio,14d630,94640b94,00008052",
+  "VirtualAudio,240e50,8c960794,00008052",
+  "VirtualAudio,307148,ce7d0494,00008052",
+  "VirtualAudio,3094a8,f6740494,00008052",
+  "dyld_shared_cache_arm64.11,51da820,210d009021d01391,81ee089021fc0791",
+  # CoreAudio gives a plug-in's device an IO context of its own on a Mac only; on an iPhone the virtual device's aggregate has it. Without one the haptic
+  # server's AudioDeviceCreateIOProcID on our motor fails ('unop'), and the server gives up.
+  "dyld_shared_cache_arm64.17,32e1138,ff4301d1f44f03a9,20008052c0035fd6",
+  # QuartzCore's rate for a scroll's speed: under 480 points a second it asked for 60 pictures a second, the end of every fling; 120 now
+  "dyld_shared_cache_arm64.03,2961cc0,00007043000070420000a04200007042,000070430000a0420000f0420000f042",
+  "dyld_shared_cache_arm64.03,2961cd0,00000000000040420000704200004042,000000000000a0420000f0420000f042",
+  # UIKit's own table of the same for its scroll views (an iPad's: 60 under 225 points a second, 48 under 80): one row, 120, for every speed
+  "dyld_shared_cache_arm64.33.dylddata,550b668,00000000000040420000f04200004042,000000000000a0420000f0420000f042",
+  "dyld_shared_cache_arm64.33.dylddata,550b6bc,05000000,01000000",
+  "dyld_shared_cache_arm64.33.dylddata,550b6c8,00000000000040420000f04200004042,000000000000a0420000f0420000f042",
+  "dyld_shared_cache_arm64.33.dylddata,550b80c,05000000,01000000",
+  "dyld_shared_cache_arm64.33.dylddata,7e1c6d0,04000000,01000000",
+  # QuartzCore's surfaces are 1/128 larger than their pixels: room for the block table of a framebuffer drawn compressed (scanoutTexture)
+  "dyld_shared_cache_arm64.03,27e5b64,e20317aa,e21e578b",
+  # With the interface on its side QuartzCore has Apple's GPU draw turned into the upright framebuffer (a 2400x1080 texture with setRotation: over the
+  # 1080x2400 surface). Ours has no such texture, and every picture failed ("Failed to allocate [2400 x 1080]"): the screen stopped halfway through the
+  # turn. Never turned: the server draws the turned layers itself, as it does while they move.
+  "dyld_shared_cache_arm64.03,271ad40,1f050071f3179f1a04000014,1f0500711300805204000014",
+  # The home screen on its side is 540 pt high: 6 columns by 4 rows leave 72 pt a row, and the 120 pt widgets lie over the icons below. 8 by 3 (as many
+  # cells) with sides of 88 pt, between the status bar and the dock. SpringBoardHome's table of root lists, this screen's row: landscape grid, insets.
+  "dyld_shared_cache_arm64.25,15cf6e8,04060000,04060803",
+  # ... and the pages without widgets, a grid of their own (5 by 6 upright) with the same insets: 6 by 5 put each row over the names of the one above.
+  "dyld_shared_cache_arm64.25,15cf6a0,05060605,05060a03",
+  "dyld_shared_cache_arm64.25,15cf710,00000000000055400000000000806040,00000000008052400000000000005640",
+  "dyld_shared_cache_arm64.25,15cf720,00000000008069400000000000806040,0000000000c062400000000000005640",
+  # The App Library on an iPad is 4 columns wide, 680 pt: cut off on both sides upright. 3 there, 4 still on its side.
+  "dyld_shared_cache_arm64.25,13db320,f9031aaa,79008052",
+  # ... and its list as wide as those columns: sizeThatFits: takes them from the layout of this orientation, not from the folder (4, the larger one).
+  "dyld_shared_cache_arm64.25,153696c,4deb0594,e02f40f9",
+  # A snapshot of an app, and a surface made into an image, are given out once the GPU has the work: Apple's kernel keeps a reader waiting until it is
+  # done, ours does not. The top of the picture was read before it was drawn, saved black, and shown for a moment at every start of the app.
+  # Display::render_surface and create_cgimage_from_iosurface: Context::finish() instead of flush(true).
+  "dyld_shared_cache_arm64.03,27b320c,08cd40f9,08d140f9",
+  "dyld_shared_cache_arm64.03,280415c,08cd40f9,08d140f9",
+  # VPN: no ACM hardware here, so the passcode check can never finish and the configuration is dropped: skip it (the Allow alert stays)
+  "nehelper,1cae4,67290094,00008052",
+  # Web pages: an iPad's browsers and web views ask for the desktop's pages ("Macintosh"), 980 pt wide on a screen of 540. The recommendation (computed
+  # once a process, WebKit) is the mobile page; what an app or its user asks for expressly stands. And the mobile name is an iPhone's (WebCore): many
+  # sites send an iPad the desktop's page all the same.
+  "dyld_shared_cache_arm64.09,2c1aa50,e8079f1a,08008052",
+  "dyld_shared_cache_arm64.09,210f14,e0010034,1f2003d5",
+  "dyld_shared_cache_arm64.09,210f80,c0010034,0e000014",
+  # libGFXShared: the OpenGL ES renderer is Apple's own over Metal (AppleMetalGLRenderer), as no IOGLESBundleName is published here.
+  "dyld_shared_cache_arm64.29,481e708,a6398f94fc0300aa,bcb525909c230591",
+  # The keyboard: the iPhone's on this 540 pt wide screen, for every app. UIKit knows no iPhone of that width: its layout for 414 was stretched to the
+  # width but kept its 226 pt of height (a point here is 3/4 of an iPhone's) and stood 63 pt to the right. In this order: the keyboard's idiom and the
+  # device's as the keyboard asks for it (iPhone), upright a derived keyboard of 540x295 with 414's layout, on its side the full width by 184 (662 or 724x152; the emoji
+  # and the candidates' variants too), 20 pt free below the keys for the home bar.
+  "dyld_shared_cache_arm64.03,3503bac,e923bd6df44f01a9,000080d2c0035fd6",
+  "dyld_shared_cache_arm64.03,3438a50,f44fbea9fd7b01a9,000080d2c0035fd6",
+  "dyld_shared_cache_arm64.03,35032e4,17070034,1f2003d5",
+  "dyld_shared_cache_arm64.03,3503340,9b010034c2f632b042a01591e00315aa,480ee8d20800cef20901679e09000014",
+  "dyld_shared_cache_arm64.03,350386c,688400f00a8d47fd680ce8d2,8a41601e1f2003d5e80ce8d2",
+  "dyld_shared_cache_arm64.03,35038a4,688400f00a9147fd,1f2003d51f2003d5",
+  "dyld_shared_cache_arm64.03,3503928,680ce8d2,e80ce8d2",
+  "dyld_shared_cache_arm64.03,34387f4,e803679e,0890661e",
+  # BluetoothAudio: -[BluetoothBridge getHFPSupportStatus] retries com.apple.bluetooth.xpc every 1 s forever when bluetoothd is disabled.
+  "dyld_shared_cache_arm64.37,5fd9798,ff4302d1,c0035fd6",
+  # dyld (PrebuiltLoader::invalidateInIsolation): the saved launch index of an application is thrown away when its files' st_dev differs, and the volumes
+  # get their minor numbers in another order with each boot. Only that compare (cmp x9, x25 -> cmp x9, x9): inode, mtime and the code directory hash
+  # still count. With launch-closures-kept.patch.
+  "dyld_shared_cache_arm64.13,2c6a3c4,3f0119eb,3f0109eb",
+]
+
+[payload.adt]
+chip_id = "7325"
+unique_chip_id = "required"
+owned_memory_size = "0x40000000" # 1 GiB, the smallest window SM-T733 (same SoC) boots with
+cpu_regs = "0,0x100,0x200,0x300,0x400,0x500,0x600,0x700"
+psci_method = "smc"
+root_match_volume_uuid = "04769D26-2CA0-4825-B443-E2E5F88300F2"
+packed_data_ramdisk = true
+persistent_data = true
+
+# The panel is driven with 8 bits per color. As a P3 iPad (HasExtendedColorDisplay) every wide image is a two-plane 10-bit surface the GPU must convert whole.
+[adt.product.string]
+artwork-display-gamut = "sRGB"
+
+# The panel's corners, 98 px at 2 px per point, as a fraction: 49/1. The home button iPad has none and puts its status bar into them.
+[adt.product.bytes]
+display-corner-radius = "3100000001000000"
+
+# DeviceSupportsClosedLoopHaptics, without which CoreHaptics, UIKit and the ringer ask for no haptics (the node itself is DeviceSupportsHaptics).
+# Only with the motor's text fixups above: alone it silences the phone. The motor itself: boot-arg haptic=5.
+[adt.product.haptics.u32]
+closed-loop = 1
+
+# NativeUsbDebug: version, DWC3, size, QSCRATCH, HS PHY, EUD, GCC USB30, size, APPS SMMU, size, USB stream, UFS stream, UFS bank.
+[adt.chosen.bytes]
+native-usb-debug-config = "010000000000600a00e0000000886f0a00308e0800208e0800f01000001000000000001500001000e00000008000000003000000000000000000000000000000"
+
+[package]
+unixnu = "../UniXNU"
+
+[package.defconfig]
+"ipados-17.7.11-21H461" = "zijin_defconfig"
+
+# fastboot boot only. The shim moves the packed payload to 0xF0000000 (64 MiB reserved, last page is the mailbox).
+[bootimg.image]
+header_version = 1
+base = 0x10000000
+tags_offset = 0x100
+pagesize = 2048
+embed_ramdisk_in_kernel = true
+ramdisk_compression = "uefi-chunks"
+ramdisk_max_bytes = 0x3fff000
