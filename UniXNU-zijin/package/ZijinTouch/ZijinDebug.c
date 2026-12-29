@@ -9,6 +9,7 @@
 #include <kern/clock.h>
 #include <kern/kalloc.h>
 #include <kern/sched_prim.h>
+#include <kern/task.h>
 #include <kern/thread.h>
 #include <libkern/libkern.h>
 #include <mach/mach_types.h>
@@ -510,10 +511,73 @@ prof_process(proc_t p, void *context)
 	return PROC_RETURNED_DONE;
 }
 
+/* `launch MS NAME`: the start of NAME, not running yet: native_usb_launch's samples, and which process each number is. */
+extern unsigned native_usb_launch(task_t (*find)(void *), void *what, unsigned ms, void *buffer, unsigned bytes);
+struct wanted { const char *name; task_t task; };
+
+static int
+want_process(proc_t p, void *context)
+{
+	struct wanted *w = context;
+
+	if (strcmp(proc_best_name(p), w->name) || proc_task(p) == NULL) {
+		return PROC_RETURNED;
+	}
+	w->task = proc_task(p);
+	task_reference(w->task);
+	return PROC_RETURNED_DONE;
+}
+
+static task_t
+want_task(void *name)
+{
+	struct wanted w = { name, NULL };
+
+	proc_iterate(PROC_ALLPROCLIST, want_process, &w, NULL, NULL);
+	return w.task;
+}
+
+static int
+name_process(proc_t p, __unused void *context)
+{
+	printf("launch: pid %d %s\n", proc_pid(p), proc_best_name(p));
+	return PROC_RETURNED;
+}
+
+static void
+launch_thread(void *arguments, __unused wait_result_t result)
+{
+	char *name = strchr((char *)arguments, ' ');
+	uint8_t *buffer = kalloc_data(PROF_BYTES, Z_WAITOK);
+	unsigned length = name ? native_usb_launch(want_task, name + 1, (unsigned)strtoul((char *)arguments, NULL, 10), buffer, PROF_BYTES) : 0;
+
+	proc_iterate(PROC_ALLPROCLIST, name_process, NULL, NULL, NULL);
+	bool good = length != 0 && blob_begin(length, "launch");
+	for (unsigned at = 0; good && at < length; at += CHUNK) {
+		unsigned n = MIN(length - at, CHUNK);
+		memcpy(chunk, buffer + at, n);
+		chunk_send(n);
+		good = chunk_sent();
+	}
+	atomic_store(&blob_left, 0);
+	kfree_data(buffer, PROF_BYTES);
+	printf("done: launch\n");
+	thread_terminate(current_thread());
+}
+
 /* A thread of its own: what is to be sampled is mostly what the next commands (`swipe`) bring about. */
 static void
 prof_thread(void *arguments, __unused wait_result_t result)
 {
+	const char *name = strchr((char *)arguments, ' ');
+	task_t task = NULL;
+
+	for (unsigned i = 0; name != NULL && i < 1500 && (task = want_task((void *)(uintptr_t)(name + 1))) == NULL; i++) {    /* an app about to start */
+		nap(2);
+	}
+	if (task) {
+		task_deallocate(task);
+	}
 	proc_iterate(PROC_ALLPROCLIST, prof_process, arguments, NULL, NULL);
 	printf("done: prof\n");
 	thread_terminate(current_thread());
@@ -641,6 +705,13 @@ debug_thread(__unused void *parameter, __unused wait_result_t result)
 			thread_t thread;
 			strlcpy(asked, arguments, sizeof(asked));
 			if (kernel_thread_start(prof_thread, asked, &thread) == KERN_SUCCESS) {
+				thread_deallocate(thread);
+			}
+		} else if (!strncmp(line, "launch ", 7)) {
+			static char asked[COMMAND_SIZE];
+			thread_t thread;
+			strlcpy(asked, arguments, sizeof(asked));
+			if (kernel_thread_start(launch_thread, asked, &thread) == KERN_SUCCESS) {
 				thread_deallocate(thread);
 			}
 		} else if (!strncmp(line, "gputrace ", 9)) {   /* MS [MHZ] [FLAGS: 1 GMEM, 2 system memory, 4 tiles too]: what the GPU did */
@@ -778,7 +849,7 @@ zijin_debug_command(const char *line)
 
 	if (strncmp(line, "ls ", 3) && strncmp(line, "get ", 4) && strncmp(line, "rm ", 3) && strncmp(line, "gpureg ", 7) && strncmp(line, "shot", 4) && strncmp(line, "tap ", 4) &&
 	    strncmp(line, "swipe ", 6) && strncmp(line, "class ", 6) && strncmp(line, "burst ", 6) &&
-	    strcmp(line, "remigrate") && strcmp(line, "frames") && strncmp(line, "lead ", 5) && strncmp(line, "hold ", 5) && strncmp(line, "promise ", 8) && strncmp(line, "batt ", 5) && strncmp(line, "pmic ", 5) && strcmp(line, "busy") && strncmp(line, "top ", 4) && strncmp(line, "kill ", 5) &&
+	    strcmp(line, "remigrate") && strcmp(line, "frames") && strncmp(line, "lead ", 5) && strncmp(line, "hold ", 5) && strncmp(line, "promise ", 8) && strncmp(line, "batt ", 5) && strncmp(line, "pmic ", 5) && strcmp(line, "busy") && strncmp(line, "top ", 4) && strncmp(line, "launch ", 7) && strncmp(line, "kill ", 5) &&
 	    strncmp(line, "append ", 7) && strncmp(line, "prof ", 5) && strncmp(line, "wifi", 4) && strncmp(line, "panel ", 6) && strncmp(line, "mem", 3) && strncmp(line, "video ", 6) &&
 	    strncmp(line, "key ", 4) && strncmp(line, "gputrace ", 9) && strncmp(line, "haptic ", 7) && strncmp(line, "sleep", 5) && strncmp(line, "c0sleep", 7) && strncmp(line, "gpuidle", 7) && strncmp(line, "turn ", 5) &&
 	    strcmp(line, "threads") && strncmp(line, "amps ", 5) && strncmp(line, "rest ", 5) && strncmp(line, "dark ", 5) && strncmp(line, "ufsrest ", 8) && strncmp(line, "rpmh ", 5)) {

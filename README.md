@@ -1,17 +1,28 @@
-# 小米 Civi 1S 上的 iPadOS 17.7.11 · K174
+# 小米 Civi 1S 上的 iPadOS 17.7.11 · K175
 
 **zijin · SM7325 · Adreno 642L · UniXNU 16 KiB · 21H461**
 
 可以进桌面、触控滑动、连 Wi‑Fi、看视频、熄屏听歌。设置列表比短视频信息流流畅，抖音冷启动仍有明显等待。蜂窝、蓝牙和 NFC 不可用，建议把安卓留作主系统。
 
 > [!IMPORTANT]
-> 这是实验性移植的源码和安装工具。**只有本仓库和 IPSW 还不能启动。** 用原版 IPSW 可在 Mac 上生成与实机一致的系统盘。生成启动镜像还需要本地 K174 构建目录。先完成下文第 1、2 步，拿到三份镜像再考虑改分区。
+> 这是实验性移植的源码和安装工具。**只有本仓库和 IPSW 还不能启动。** 用原版 IPSW 可在 Mac 上生成与实机一致的系统盘。生成启动镜像还需要本地 K175 构建目录。先完成下文第 1、2 步，拿到三份镜像再考虑改分区。
 >
 > 示例限 **256 GB Civi 1S、安卓在 b 槽**。其他机型、容量和分区布局请勿套用。首次分区会缩小安卓文件系统，失败可能丢失全部数据。不要把系统盘写到安卓的 `userdata`，也不要用其他手机的 GPT、校准数据或启动镜像。
 
+## K175 更新
+
+这一版缩短 App 启动时间，对所有用到 Metal 的 App 生效。已写入参考机的 `boot_a` 并正常启动，还没有长期使用。
+
+- Turnip 驱动库里有 5571 个没有实现的弱符号，每个 App 加载它时 dyld 都要逐个查找，主线程跟着等 0.7 到 1 秒。[gpu-nothrow.py](host-tools/gpu-nothrow.py) 现在打包时去掉这些绑定。
+- 参考机上从点开到首帧（换内核后第二次起）：微信约 3.9 秒降到 2.6 秒，酷安约 1.8 秒降到 1.3 秒，B 站和 QQ 音乐基本不变。旧版的微信和酷安各只有一次有效数据，幅度仅供参考。
+- 新增 USB 调试命令 `launch MS NAME`，每毫秒记录各核在跑什么、App 主线程在等什么。它依赖未公开的 NativeUsbDebug 实现。
+- 换新内核后，每个 App 第一次打开要重建 dyld 索引，会多花几秒，之后重启也不用再重建。
+
+文件名 `boot-k154.img` 沿用，工具按 K175 的内核校验。
+
 ## K174 更新
 
-这一版改滑动和切换动画，对所有 App 生效。**目前只在参考机上临时启动测过，还没有长期使用。**
+这一版改滑动和切换动画，对所有 App 生效。还没有长期使用。
 
 - 打开 App 的第一帧：图片贴图不再先清零，共享画面放到后台导入，大图分条拷贝不再每次新建线程。参考机上这一帧的录制时间从约 47 ms 降到约 30 ms。
 - 屏幕帧用两个线程并行编码，异步画面另用一个线程。App 切换时窗口内容每秒重画 30 次，卡片动画仍是 120 Hz。
@@ -19,7 +30,7 @@
 - 解码后的照片按 64 字节对齐，Adreno 可以直接采样。
 - 已知问题：打开和退出 App 仍会掉几帧到十几帧，B 站信息流的掉帧主要来自 App 自己的主线程。
 
-改动在[板级源码](UniXNU-zijin/)、[AdrenoMetal 补丁](upstream/AdrenoMetal.patch)（新增 `0046`–`0048`）和 [t733-core 补丁](upstream/t733-core.patch)。文件名 `boot-k154.img` 沿用，工具按 K174 的内核校验。
+改动在[板级源码](UniXNU-zijin/)、[AdrenoMetal 补丁](upstream/AdrenoMetal.patch)（新增 `0046`–`0048`）和 [t733-core 补丁](upstream/t733-core.patch)。
 
 ## K154 源码
 
@@ -81,7 +92,7 @@ python3.12 tools/pack-phone.py "$WORK" private/phone
 (cd private/phone && shasum -a 256 -c boot-k154.sha256)
 ```
 
-[打包工具](tools/pack-phone.py) 需要同级的 K174 本地工程，详见[构建输入](#构建输入)。它为新机生成并保存独立的平台种子和本地管理的 Wi‑Fi MAC，替换校准包。请离线保留整个 `private/phone`，后续更新沿用。不要提交该目录。
+[打包工具](tools/pack-phone.py) 需要同级的 K175 本地工程，详见[构建输入](#构建输入)。它为新机生成并保存独立的平台种子和本地管理的 Wi‑Fi MAC，替换校准包。请离线保留整个 `private/phone`，后续更新沿用。不要提交该目录。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -186,14 +197,14 @@ fastboot -s "$FB_ID" reboot
 xxd -i -n waveforms private/phone/aw8622x_haptic.bin | sed -e 's/^unsigned char/static const uint8_t/' -e '/^unsigned int waveforms_len/d' > UniXNU-zijin/package/ZijinHaptic/aw8622x_waveforms.h
 ```
 
-- [板级源码](UniXNU-zijin/)取自本地 `5d2d3686221e3f694a820032a54e4ab444f01579`。K174 使用 [zijin16k_defconfig](UniXNU-zijin/configs/zijin16k_defconfig)，启动优化由 [XNU 补丁](UniXNU-zijin/patches/xnu/launch-closures-kept.patch) 和 [board.toml](UniXNU-zijin/board.toml) 中对应的 dyld 改动共同实现。旧模板中的 4K 默认值和部分规划项不能当作这次的测试结果。
+- [板级源码](UniXNU-zijin/)取自本地 `cc48d3200f5262d2128c4ee883df2c86b9f3efdf`。K175 使用 [zijin16k_defconfig](UniXNU-zijin/configs/zijin16k_defconfig)，启动优化由 [XNU 补丁](UniXNU-zijin/patches/xnu/launch-closures-kept.patch) 和 [board.toml](UniXNU-zijin/board.toml) 中对应的 dyld 改动共同实现。旧模板中的 4K 默认值和部分规划项不能当作这次的测试结果。
 - [上游清单](upstream/sources.txt) 每行列出工程相对路径、基线提交、仓库和补丁名。按这些版本准备主仓及子模块，分别在对应仓库执行 `git apply --check` 和 `git apply`。保留本地 `UniXNU-sm7325-common` 路径，按本机布局在 `UniXNU-zijin/local.toml` 设置 `[[source]]` 的 `name="sm7325"`、`kind="soc"`、`local="../UniXNU-sm7325-common"`。
-- 重打包所需的 `WORK` 中要有已配置好的 UniXNU、板级目录、UEFI 工程、`host-tools/unixnu.sh`、相应 LLVM 工具、dtc、mtools 和 TianoCompress。还需要下表中的本地产物。脚本会核对 K174 版本，并在临时目录生成镜像。
+- 重打包所需的 `WORK` 中要有已配置好的 UniXNU、板级目录、UEFI 工程、`host-tools/unixnu.sh`、相应 LLVM 工具、dtc、mtools 和 TianoCompress。还需要下表中的本地产物。脚本会核对 K175 版本，并在临时目录生成镜像。
 - 从零编译还需要授权的 [NativeUsbDebug 实现](UniXNU-zijin/drivers/NativeUsbDebug/NOTICE)、GPU 固件、ath11k.o、SDK、21H461 绑定、根卷策略、设备固件和用户态组件。公开目录未包含完整私有构建环境、设备种子、密钥、IPSW 或 IPA。请勿使用原机的个人镜像代替这些输入。
 
 | WORK 下的路径 | 内容 |
 | --- | --- |
-| `UniXNU/out/zijin/ipados-17.7.11-21H461/zijin16k/kernel/kernel.macho` | K174 预链接内核 |
+| `UniXNU/out/zijin/ipados-17.7.11-21H461/zijin16k/kernel/kernel.macho` | K175 预链接内核 |
 | `uefi-zijin/Build/zijinPkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd`、`uefi-zijin/Resources/DTBs/zijin.dtb` | UEFI 与对应设备树 |
 | `system/data/data-awake.dbr` | 与内核卷 UUID 配对的初始 Data |
 | `system/gpu/gpu.addon`、`system/gpu/trust.bundle` | GPU、音频、无线等运行组件和对应信任缓存 |
