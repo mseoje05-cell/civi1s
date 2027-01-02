@@ -1,0 +1,904 @@
+diff --git a/docs/drivers/adreno-metal.md b/docs/drivers/adreno-metal.md
+index 2413f8b..dced24a 100644
+--- a/docs/drivers/adreno-metal.md
++++ b/docs/drivers/adreno-metal.md
+@@ -8,6 +8,7 @@ AdrenoMetal publishes a Metal device through `MTLAddDevice`. It translates AIR t
+ | --- | --- |
+ | MSAA policy | All clients use one sample for textures, pipelines and render passes by default. Resolve targets receive the rendered output; load and store-and-resolve preserve the source. `NATIVE_METAL_SINGLE_SAMPLE=0` preserves a process's requested sample counts; `1` forces single-sample rendering. |
+ | Heap resources | Buffer and texture `makeAliasable` release their heap ranges. |
++| zijin iOS 17 video | The opt-in `ZIJIN_CA_VIDEO_COMPAT=1` build treats mask 0x7 as metadata in backboardd. It provides no hardware memory protection. |
+ | Texture channels | Texture descriptors and views preserve all four swizzles, including explicit zero and one. |
+ | Copies and raster state | Blits cover the requested mip and slice ranges. Viewport and scissor setters forward every entry, up to 16. |
+ | Compressed input | A zero-length no-copy compressed texture infers its DroidVM layout size and retains the owner's deallocator through use. |
+@@ -21,6 +22,8 @@ A render pass that fails encoding returns an encoder and reports a command-buffe
+ 
+ Unused owned image backing is reused by pooled and dedicated images. Extra spares share a 256 MiB budget per device and expire after ten seconds. Plain backing of at least 256 KiB is retired on the existing room worker, with a 128 MiB queue limit. An allocation failure releases queued backing before retrying. Imported memory and owner callbacks keep their release ordering. First-use allocations can still prepare new pages.
+ 
++The compositor starts the first two parts with a 150-call threshold, then groups up to the next encoder boundary after 256 calls. `NMB_ENCODE_SPLIT` overrides both thresholds.
++
+ ## Cache and priority
+ 
+ Clients with the same UID use `Library/Caches/org.unixnu.metal` under their account home when writable. Sandbox restrictions select a private cache. `NATIVE_METAL_SHARED_CACHE_DIR` selects another shared root; an empty value disables sharing. The cache covers Apple frontend output, runtime artifacts and Turnip IR3. Concurrent pack imports use distinct temporary files. Pipeline journals are per process.
+diff --git a/docs/zh/drivers/adreno-metal.md b/docs/zh/drivers/adreno-metal.md
+index 3e5ca2e..46ab051 100644
+--- a/docs/zh/drivers/adreno-metal.md
++++ b/docs/zh/drivers/adreno-metal.md
+@@ -8,6 +8,7 @@ AdrenoMetal 通过 `MTLAddDevice` 发布 Metal 设备。metal2vulkan 将 AIR 翻
+ | --- | --- |
+ | MSAA 策略 | 所有客户端的纹理、管线和渲染通道默认使用单采样。resolve 目标接收渲染结果，load 和 store-and-resolve 保留源内容。`NATIVE_METAL_SINGLE_SAMPLE=0` 让进程保留请求的采样数，`1` 强制单采样。 |
+ | Heap 资源 | buffer 和 texture 的 `makeAliasable` 归还 heap 区间。 |
++| zijin iOS 17 视频 | 显式启用 `ZIJIN_CA_VIDEO_COMPAT=1` 的测试版仅在 backboardd 中把 0x7 作为合成标记保留，不提供硬件显存保护。 |
+ | 纹理通道 | 纹理描述符和 view 保留全部四个 swizzle，包括显式零和一。 |
+ | 复制和光栅状态 | blit 覆盖指定 mip 和 slice 范围。viewport、scissor 传递完整数组，最多 16 项。 |
+ | 压缩纹理输入 | 长度为零的 no-copy 压缩纹理按 DroidVM 布局推导大小，使用结束后调用所有者的 deallocator。 |
+@@ -18,6 +19,8 @@ AdrenoMetal 通过 `MTLAddDevice` 发布 Metal 设备。metal2vulkan 将 AIR 翻
+ 
+ 渲染通道编码失败时仍返回 encoder，通过 command buffer 报错，支持缓存 encoder 方法的调用方。
+ 
++合成器在编码器边界拆分任务。前两批以 150 次调用为阈值，后续批次以 256 次为阈值。`NMB_ENCODE_SPLIT` 可统一指定固定阈值。
++
+ ## 缓存和优先级
+ 
+ 相同 UID 的客户端在可写时共用账户 home 下的 `Library/Caches/org.unixnu.metal`。沙箱限制写入时使用私有缓存。`NATIVE_METAL_SHARED_CACHE_DIR` 可指定共享目录，空值关闭共享。缓存覆盖 Apple 前端结果、runtime 产物和 Turnip IR3。并发导入使用独立临时文件，管线日志按进程分开。
+diff --git a/scripts/build-adreno-metal-bridge.py b/scripts/build-adreno-metal-bridge.py
+index aecd54c..29e43fb 100644
+--- a/scripts/build-adreno-metal-bridge.py
++++ b/scripts/build-adreno-metal-bridge.py
+@@ -89,21 +89,28 @@ if args.target == 'ios27':
+     cargo.extend(['-Z', 'build-std=std,panic_unwind'])
+ # The translator source the runtime is built from (its pin and recorded patches), which keys the shader cache: shader priming keeps what it
+ # finished while this stays the same (PrimeShaders.h).
+-runtime_id = hashlib.sha256((PIN + '\n' + expected).encode()).hexdigest()[:32]
++# A patch that says so in its first line changes no shader, so the cache outlives it.
++keyed = ''.join(t for t in (patch.read_text() for patch in PATCHES) if not t.startswith('Keeps the shader cache'))
++runtime_id = hashlib.sha256((PIN + '\n' + keyed).encode()).hexdigest()[:32]
+ env = dict(os.environ, NMB_RUNTIME_ID=runtime_id, NMB_FIXTURE_AIR=str(air), NMB_FC_AIR=str(fc_air),
+            NMB_SCANOUT_AIR=str(scanout_air), IPHONEOS_DEPLOYMENT_TARGET='27.0' if args.target == 'ios27' else '17.0',
+            MACOSX_DEPLOYMENT_TARGET='14.0')
+ if args.target == 'ios27':
+     env['RUSTC_BOOTSTRAP'] = '1'
+-target_dir = ROOT / 'build/m2v-target'
+-log = out / ('build-%s.log' % args.target)
++variant = os.environ.get('UNIXNU_M2V_VARIANT', '')   # a second build beside the usual one, to compare
++target_dir = ROOT / ('build/m2v-target' + variant)
++log = out / ('build-%s%s.log' % (args.target, variant))
+ with log.open('w') as stream:
+     result = subprocess.run(cargo + ['build', '--release', '--manifest-path', manifest, '--target', triple,
+                              '--target-dir', target_dir], env=env, stdout=stream, stderr=subprocess.STDOUT, timeout=1800)
+ if result.returncode:
+     raise SystemExit(log.read_text()[-6000:])
+ library = target_dir / triple / 'release/libadreno_metal_bridge.a'
+-final = out / args.target / 'libadreno_metal_bridge.a'
++final = out / (args.target + variant) / 'libadreno_metal_bridge.a'
+ final.parent.mkdir(exist_ok=True)
+ shutil.copyfile(library, final)
++if 'profile-generate' in env.get('CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS', ''):
++    # rustc leaves its profile runtime out of a static library.
++    runtime = next(Path(os.environ['RUSTUP_HOME']).glob('toolchains/1.98.0-*/lib/rustlib/%s/lib/libprofiler_builtins-*.rlib' % triple))
++    subprocess.run(['xcrun', 'libtool', '-static', '-no_warning_for_no_symbols', '-o', final, library, runtime], check=True)
+ print('PASS: native Metal bridge static library for %s (%d bytes); translator %s' % (args.target, final.stat().st_size, PIN[:12]))
+diff --git a/scripts/build-adreno-metal-plugin.py b/scripts/build-adreno-metal-plugin.py
+index 85348b7..c94031f 100644
+--- a/scripts/build-adreno-metal-plugin.py
++++ b/scripts/build-adreno-metal-plugin.py
+@@ -63,7 +63,7 @@ if OUT.exists():
+ bundle.mkdir(parents=True)
+ sdk = subprocess.check_output(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], text=True).strip()
+ base = ['xcrun', 'clang', '-target', 'arm64e-apple-ios27.0' if IOS27 else 'arm64-apple-ios17.0', '-isysroot', sdk, '-O2', '-g', '-Wall', '-Wextra', '-Werror',
+-        '-fstack-protector-strong']
++        '-fstack-protector-strong'] + os.environ.get('UNIXNU_GPU_CFLAGS', '').split()
+ if os.environ.get('UNIXNU_RECORD_HASHES', '1') == '0':
+     metal_build_id = subprocess.check_output(
+         ['git', '-C', str(ROOT / 'drivers/AdrenoMetal'), 'rev-parse', 'HEAD'], text=True).strip()
+@@ -129,7 +129,7 @@ subprocess.run([*(['xcrun', 'clang++'] + base[2:]), '-std=c++17', '-fobjc-arc',
+                 *board_options, '-I', gpu_abi_dir, '-I', ROOT / 'kits/AdrenoPM4', '-I', VULKAN_INCLUDE, '-I', ROOT / 'build/turnip-smoke',
+                 '-x', 'objective-c++', ROOT / 'drivers/AdrenoMetal/NativeAdrenoMetalPlugin.mm',
+                 ROOT / 'drivers/AdrenoMetal/NativeBridgeMetalFrontend.mm', '-x', 'none', pm4, BRIDGE,
+-                *link_extra, '-Wl,-dead_strip', *prime_section, '-lobjc', '-framework', 'Foundation', '-framework', 'Metal', '-framework', 'IOSurface', '-o', exe],
++                *link_extra, *os.environ.get('UNIXNU_PLUGIN_LDFLAGS', '').split(), '-Wl,-dead_strip', *prime_section, '-lobjc', '-framework', 'Foundation', '-framework', 'Metal', '-framework', 'IOSurface', '-o', exe],
+                check=True)
+ if IOS27:
+     subprocess.run(['python3', ROOT / 'scripts/rust-pac-rewrite.py', exe, OUT / 'NativeAdrenoMetal.map', 'libadreno_metal_bridge_pac.a'], check=True)
+diff --git a/scripts/build-turnip-darwin.py b/scripts/build-turnip-darwin.py
+index e82f300..5a4cd43 100644
+--- a/scripts/build-turnip-darwin.py
++++ b/scripts/build-turnip-darwin.py
+@@ -50,7 +50,7 @@ if args.target in ('ios', 'ios27'):
+     sdk = read(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'])
+     find = lambda tool: read(['xcrun', '--sdk', 'iphoneos', '--find', tool])
+     triple = 'arm64e-apple-ios27.0' if args.target == 'ios27' else 'arm64-apple-ios17.0'
+-    flags = ['-target', triple, '-isysroot', sdk, '-fstack-protector-strong']
++    flags = ['-target', triple, '-isysroot', sdk, '-fstack-protector-strong'] + (os.environ.get('UNIXNU_GPU_CFLAGS', '') + ' ' + os.environ.get('UNIXNU_TU_CFLAGS', '')).split()
+     cross = ROOT / ('build/mesa-tu-%s.cross' % args.target)
+     cross.parent.mkdir(exist_ok=True)
+     cross.write_text(
+@@ -67,6 +67,9 @@ if args.target in ('ios', 'ios27'):
+     options += ['-Dlibunwind=disabled', '-Dlmsensors=disabled', '-Dvalgrind=disabled', '-Dexpat=disabled',
+                 '-Dzstd=disabled', '-Dbuildtype=release', '-Db_ndebug=true']
+     env.update(CC=find('clang'), CXX=find('clang++'), CFLAGS='', CXXFLAGS='', CPPFLAGS='', LDFLAGS='')
++    # A build directory that is there keeps its first arguments: other ones (UNIXNU_GPU_CFLAGS, a profile's) are options of this run.
++    options += ['-D%s=%r' % (k, flags + (os.environ.get('UNIXNU_GPU_LDFLAGS', '').split() if 'link' in k else []))
++                for k in ('c_args', 'cpp_args', 'c_link_args', 'cpp_link_args')]
+ else:
+     env.update(CC='/usr/bin/clang', CXX='/usr/bin/clang++')
+ # Bind raw variant layout and code to every actual source edit, untracked
+@@ -111,9 +114,11 @@ if record_hashes:
+     build_id = hashlib.sha256(json.dumps(dict(mesa_revision=pins['mesa']['commit'], source_diff_sha256=profile['source_diff_sha256'],
+                                               extra_sources=source_extras), sort_keys=True).encode()).hexdigest()[:40]
+ else:
+-    # The committed core revision owns the Mesa pin and every applied patch.
+-    # Its identity keeps caches stable across rebuilds without reading file digests.
+-    build_id = read(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'])
++    # The compiler's source as it is, a patch not committed to the core included: with the core's revision here the phone went on
++    # running the shaders an older compiler had made.
++    build_id = hashlib.sha256(subprocess.check_output(['git', '-C', SOURCE, 'diff', 'HEAD', '--binary'])).hexdigest()[:40]
++# Source that changes neither the shaders nor what a pipeline stores can keep the identity the phone's cache was made under.
++build_id = os.environ.get('UNIXNU_TU_BUILD_ID') or build_id
+ options += ['-Dtu-build-id=' + build_id]
+ log = LOGS / ('mesa-tu-%s-configure.log' % args.target)
+ with log.open('w') as stream:
+diff --git a/scripts/data/adreno-compiler-inputs.json b/scripts/data/adreno-compiler-inputs.json
+index 89af1a0..8614172 100644
+--- a/scripts/data/adreno-compiler-inputs.json
++++ b/scripts/data/adreno-compiler-inputs.json
+@@ -76,7 +76,16 @@
+     "patches/mesa/turnip-transient-attachments-in-gmem.patch",
+     "patches/mesa/turnip-gmem-swap-trace.patch",
+     "patches/mesa/turnip-thread-render-mode.patch",
+-    "patches/mesa/turnip-gmem-memory-side-swap.patch"
++    "patches/mesa/turnip-gmem-memory-side-swap.patch",
++    "patches/mesa/turnip-a635-no-scalar-alu.patch",
++    "patches/mesa/turnip-darwin-submit-thread-priority.patch",
++    "patches/mesa/turnip-darwin-submit-resource-lookup.patch",
++    "patches/mesa/turnip-pipeline-program-by-reference.patch",
++    "patches/mesa/turnip-scanout-images.patch",
++    "patches/mesa/turnip-darwin-idle-wakeups.patch",
++    "patches/mesa/turnip-darwin-command-stream-cache.patch",
++    "patches/mesa/turnip-darwin-ranges-past-a-bo.patch",
++    "patches/mesa/turnip-darwin-submit-prealloc.patch"
+   ],
+   "integer_fma_reference": {
+     "repository": "https://github.com/ucb-bar/berkeley-softfloat-3",
+diff --git a/patches/mesa/turnip-a635-no-scalar-alu.patch b/patches/mesa/turnip-a635-no-scalar-alu.patch
+new file mode 100644
+index 0000000..420e224
+--- /dev/null
++++ b/patches/mesa/turnip-a635-no-scalar-alu.patch
+@@ -0,0 +1,16 @@
++diff --git a/src/freedreno/common/freedreno_devices.py b/src/freedreno/common/freedreno_devices.py
++index f74587c..5c3701c 100644
++--- a/src/freedreno/common/freedreno_devices.py
+++++ b/src/freedreno/common/freedreno_devices.py
++@@ -559,7 +559,10 @@ add_gpus([
++         GPUId(chip_id=0xffff06030500, name="Adreno 7c+ Gen 3"),
++     ], A6xxGPUInfo(
++         CHIP.A6XX,
++-        [a6xx_base, a6xx_gen4],
+++        # Without the scalar ALU: a fragment shader whose preamble ran on it
+++        # (110 instructions, 21 stc) hung an A642L for good, at the same tile
+++        # each time; the same preamble on the vector ALU does not.
+++        [a6xx_base, a6xx_gen4, GPUProps(has_scalar_alu = False)],
++         num_ccu = 2,
++         tile_align_w = 32,
++         tile_align_h = 16,
+diff --git a/patches/mesa/turnip-darwin-command-stream-cache.patch b/patches/mesa/turnip-darwin-command-stream-cache.patch
+new file mode 100644
+index 0000000..d772801
+--- /dev/null
++++ b/patches/mesa/turnip-darwin-command-stream-cache.patch
+@@ -0,0 +1,47 @@
++diff --git a/src/freedreno/vulkan/tu_knl_darwin.cc b/src/freedreno/vulkan/tu_knl_darwin.cc
++--- a/src/freedreno/vulkan/tu_knl_darwin.cc
+++++ b/src/freedreno/vulkan/tu_knl_darwin.cc
++@@ -1144,8 +1144,17 @@
++    const unsigned target = retire->mapping_budget.version ?
++       MIN2(retire->mapping_budget.connection_target, (uint32_t) DARWIN_NATIVE_BO_LIMIT) :
++       DARWIN_NATIVE_BO_LIMIT / 2;
+++   /* The share matters once the table all connections map in fills up. The
+++    * compositor's live BOs alone are past an equal share of it, so every
+++    * command stream it freed was unmapped and its next one mapped anew. */
+++   const bool roomy = retire->mapping_budget.version &&
+++      retire->mapping_budget.used + retire->mapping_budget.reserved < retire->mapping_budget.capacity / 2;
++    unsigned retained = retire->node_count - retire->reclaim_count - retire->released_count;
++    while (retire->cache_count && retained > target) {
+++      if (roomy && list_is_empty(&retire->cache_general) &&
+++          retained <= DARWIN_NATIVE_BO_LIMIT - DARWIN_NATIVE_BO_LIMIT / 8) {
+++         break;
+++      }
++       darwin_evict_cached_locked(retire, darwin_oldest_cached_locked(retire),
++                                  DARWIN_EVICT_OBJECTS);
++       --retained;
++@@ -1279,12 +1288,20 @@
++       return;
++    }
++    retire->cache_cleaned_s = now / 1000000000;
++-   while (!list_is_empty(&retire->cache)) {
++-      struct darwin_bo_node *node = list_first_entry(&retire->cache, struct darwin_bo_node, link);
++-      if (now - node->cached_ns < 2000000000ull) {
++-         break;
+++   /* Command streams are kept longer: those of an animation (controls that come
+++    * and go over a video) are wanted again seconds later. */
+++   struct { struct list_head *group; uint64_t kept_ns; } groups[] = {
+++      {&retire->cache_general, 2000000000ull},
+++      {&retire->cache_commands, 30000000000ull},
+++   };
+++   for (auto &kept : groups) {
+++      while (!list_is_empty(kept.group)) {
+++         struct darwin_bo_node *node = list_first_entry(kept.group, struct darwin_bo_node, cache_group_link);
+++         if (now - node->cached_ns < kept.kept_ns) {
+++            break;
+++         }
+++         darwin_evict_cached_locked(retire, node, DARWIN_EVICT_BYTES);
++       }
++-      darwin_evict_cached_locked(retire, node, DARWIN_EVICT_BYTES);
++    }
++ }
++ 
+diff --git a/patches/mesa/turnip-darwin-idle-wakeups.patch b/patches/mesa/turnip-darwin-idle-wakeups.patch
+new file mode 100644
+index 0000000..623ff6e
+--- /dev/null
++++ b/patches/mesa/turnip-darwin-idle-wakeups.patch
+@@ -0,0 +1,33 @@
++diff --git a/src/freedreno/vulkan/tu_darwin_trace.cc b/src/freedreno/vulkan/tu_darwin_trace.cc
++--- a/src/freedreno/vulkan/tu_darwin_trace.cc
+++++ b/src/freedreno/vulkan/tu_darwin_trace.cc
++@@ -907,6 +907,13 @@
++    if (!device->darwin_retire || device->physical_device->info->chip != A6XX) {
++       return;
++    }
+++   /* The worker looks for a capture a hundred times a second, in every process
+++    * with a device, under submit_mutex: a phone that lies still is kept awake by
+++    * it. Only where captures are wanted.
+++    */
+++   if (access("/private/var/ngpu/debug/trace", F_OK)) {
+++      return;
+++   }
++    tu_darwin_trace_state *state = (tu_darwin_trace_state *)calloc(1, sizeof(*state));
++    if (!state) {
++       return;
++diff --git a/src/freedreno/vulkan/tu_knl_darwin.cc b/src/freedreno/vulkan/tu_knl_darwin.cc
++--- a/src/freedreno/vulkan/tu_knl_darwin.cc
+++++ b/src/freedreno/vulkan/tu_knl_darwin.cc
++@@ -1325,7 +1325,11 @@
++             const bool waiting_for_release = !list_is_empty(&retire->retry);
++             struct timespec deadline;
++             clock_gettime(CLOCK_REALTIME, &deadline);
++-            deadline.tv_nsec += waiting_for_release ? 1000000 : 100000000;
+++            if (waiting_for_release) {
+++               deadline.tv_nsec += 1000000;
+++            } else {
+++               deadline.tv_sec += 2; /* an idle process: a look at the budget now and then */
+++            }
++             if (deadline.tv_nsec >= 1000000000) {
++                ++deadline.tv_sec;
++                deadline.tv_nsec -= 1000000000;
+diff --git a/patches/mesa/turnip-darwin-ranges-past-a-bo.patch b/patches/mesa/turnip-darwin-ranges-past-a-bo.patch
+new file mode 100644
+index 0000000..025cc47
+--- /dev/null
++++ b/patches/mesa/turnip-darwin-ranges-past-a-bo.patch
+@@ -0,0 +1,20 @@
++diff --git a/src/freedreno/vulkan/tu_knl_darwin.cc b/src/freedreno/vulkan/tu_knl_darwin.cc
++--- a/src/freedreno/vulkan/tu_knl_darwin.cc
+++++ b/src/freedreno/vulkan/tu_knl_darwin.cc
++@@ -2673,6 +2673,16 @@
++ 
++       if (!bo || range->iova < bo->iova || range->iova + range->size > bo->iova + bo->size)
++          bo = darwin_lookup_bo_locked(retire, range->iova, range->size);
+++      if (!bo) {
+++         /* An image's planes are whole 4K pages, an imported photo's memory ends
+++          * where its rows do: a range that begins in a BO is of that BO. Taken
+++          * for an unknown address the submission counts as a writer of every
+++          * surface, the one on the panel too, and waits for it 200 ms.
+++          */
+++         bo = darwin_lookup_bo_locked(retire, range->iova, 1);
+++         if (bo)
+++            range->size = bo->iova + bo->size - range->iova;
+++      }
++       if (!bo) {
++          submit->fallback_reasons |= TU_RESOURCE_FALLBACK_DEVICE_ADDRESS;
++          continue;
+diff --git a/patches/mesa/turnip-darwin-submit-prealloc.patch b/patches/mesa/turnip-darwin-submit-prealloc.patch
+new file mode 100644
+index 0000000..0b99989
+--- /dev/null
++++ b/patches/mesa/turnip-darwin-submit-prealloc.patch
+@@ -0,0 +1,45 @@
++diff --git a/src/freedreno/vulkan/tu_knl_darwin.cc b/src/freedreno/vulkan/tu_knl_darwin.cc
++--- a/src/freedreno/vulkan/tu_knl_darwin.cc
+++++ b/src/freedreno/vulkan/tu_knl_darwin.cc
++@@ -2433,6 +2433,11 @@
++ static bool
++ darwin_submit_add_ranges(struct tu_darwin_queue_submit *submit, const struct tu_resource_range *ranges, size_t count)
++ {
+++   if (count > 0 && submit->ranges.capacity == 0) {
+++      const size_t initial = MAX2(count, (size_t)256);
+++      if (!util_dynarray_ensure_cap(&submit->ranges, (unsigned)(initial * sizeof(struct tu_resource_range))))
+++         return false;
+++   }
++    for (size_t i = 0; i < count; i++) {
++       const struct tu_resource_range *range = &ranges[i];
++       if (!range->iova || !range->size)
++@@ -2656,14 +2661,23 @@
++    uint16_t range_indices[DARWIN_NATIVE_BO_LIMIT + 1][3] = {};
++    struct tu_bo *bo = NULL;
++ 
++-   util_dynarray_foreach (&submit->commands, NativeAdrenoAbiSubmitBuffer, ib) {
++-      struct tu_resource_range *range = (struct tu_resource_range *)
++-         util_dynarray_grow(&submit->ranges, struct tu_resource_range, 1);
++-      if (!range)
+++   const unsigned cmd_count = util_dynarray_num_elements(&submit->commands, NativeAdrenoAbiSubmitBuffer);
+++   if (cmd_count > 0) {
+++      struct tu_resource_range *dst = (struct tu_resource_range *)
+++         util_dynarray_grow(&submit->ranges, struct tu_resource_range, cmd_count);
+++      if (!dst)
++          return VK_ERROR_OUT_OF_HOST_MEMORY;
++-
++-      *range = {ib->iova, ib->bytes, TU_RESOURCE_READ};
+++      const NativeAdrenoAbiSubmitBuffer *ibs = (const NativeAdrenoAbiSubmitBuffer *)submit->commands.data;
+++      for (unsigned i = 0; i < cmd_count; i++)
+++         dst[i] = {ibs[i].iova, ibs[i].bytes, TU_RESOURCE_READ};
++    }
+++
+++   if (submit->resources.capacity == 0 &&
+++       !util_dynarray_ensure_cap(&submit->resources, 64u * sizeof(struct darwin_submit_resource)))
+++      return VK_ERROR_OUT_OF_HOST_MEMORY;
+++   if (submit->native_ranges.capacity == 0 &&
+++       !util_dynarray_ensure_cap(&submit->native_ranges, 96u * sizeof(NativeAdrenoAbiSubmitResourceV2)))
+++      return VK_ERROR_OUT_OF_HOST_MEMORY;
++ 
++    VkResult result = VK_SUCCESS;
++    pthread_mutex_lock(&retire->lock);
+diff --git a/patches/mesa/turnip-darwin-submit-resource-lookup.patch b/patches/mesa/turnip-darwin-submit-resource-lookup.patch
+new file mode 100644
+index 0000000..79795ca
+--- /dev/null
++++ b/patches/mesa/turnip-darwin-submit-resource-lookup.patch
+@@ -0,0 +1,327 @@
++diff --git a/src/freedreno/vulkan/tu_cs.cc b/src/freedreno/vulkan/tu_cs.cc
++index 2682d2b..8edac48 100644
++--- a/src/freedreno/vulkan/tu_cs.cc
+++++ b/src/freedreno/vulkan/tu_cs.cc
++@@ -9,6 +9,24 @@
++ #include "tu_rmv.h"
++ #include "tu_suballoc.h"
++ 
+++#ifdef TU_HAS_DARWIN
+++static void
+++tu_cs_resources_begin(struct tu_cs *cs)
+++{
+++   static uint64_t serial;
+++   cs->resource_serial = p_atomic_inc_return(&serial);
+++   memset(cs->resource_places, 0, sizeof(cs->resource_places));
+++   memset(cs->resource_taken, 0, sizeof(cs->resource_taken));
+++}
+++
+++static uint64_t
+++tu_cs_resources_changed(void)
+++{
+++   static uint64_t changes;
+++   return p_atomic_inc_return(&changes) | (UINT64_C(1) << 63);
+++}
+++#endif
+++
++ void
++ tu_cs_use_range(struct tu_cs *cs, uint64_t iova, uint64_t bytes, uint32_t access)
++ {
++@@ -24,11 +42,13 @@ tu_cs_use_range(struct tu_cs *cs, uint64_t iova, uint64_t bytes, uint32_t access
++ 
++    const uint32_t count = util_dynarray_num_elements(&cs->resource_ranges, struct tu_resource_range);
++    struct tu_resource_range *ranges = (struct tu_resource_range *)cs->resource_ranges.data;
++-   for (uint32_t i = count; i > 0 && count - i < 16; i--) {
++-      if (ranges[i - 1].iova == iova && ranges[i - 1].size == bytes) {
++-         ranges[i - 1].access |= access;
++-         return;
+++   uint16_t *place = &cs->resource_places[((iova ^ (bytes << 24)) * UINT64_C(0x9e3779b97f4a7c15)) >> 58];
+++   if (*place && ranges[*place - 1].iova == iova && ranges[*place - 1].size == bytes) {
+++      if (access & ~ranges[*place - 1].access) {
+++         ranges[*place - 1].access |= access;
+++         cs->resource_serial = tu_cs_resources_changed();
++       }
+++      return;
++    }
++ 
++    struct tu_resource_range *range = (struct tu_resource_range *)
++@@ -38,6 +58,8 @@ tu_cs_use_range(struct tu_cs *cs, uint64_t iova, uint64_t bytes, uint32_t access
++       return;
++    }
++    *range = {iova, bytes, access};
+++   if (count < UINT16_MAX)
+++      *place = count + 1;
++ #endif
++ }
++ 
++@@ -48,11 +70,18 @@ tu_cs_use_resources(struct tu_cs *cs, const struct tu_cs *target)
++    while (cs->parent) {
++       cs = cs->parent;
++    }
++-   if (cs == target)
+++   if (cs == target || cs->mode == TU_CS_MODE_EXTERNAL)
++       return;
++ 
++-   util_dynarray_foreach (&target->resource_ranges, struct tu_resource_range, range) {
++-      tu_cs_use_range(cs, range->iova, range->size, range->access);
+++   const uint32_t count = util_dynarray_num_elements(&target->resource_ranges, struct tu_resource_range);
+++   const struct tu_resource_range *ranges = (const struct tu_resource_range *)target->resource_ranges.data;
+++   auto *taken = &cs->resource_taken[target->resource_serial % ARRAY_SIZE(cs->resource_taken)];
+++   for (uint32_t i = taken->serial == target->resource_serial ? taken->count : 0; i < count; i++) {
+++      tu_cs_use_range(cs, ranges[i].iova, ranges[i].size, ranges[i].access);
+++   }
+++   if (cs->record_result == VK_SUCCESS) {
+++      taken->serial = target->resource_serial;
+++      taken->count = count;
++    }
++ #endif
++ }
++@@ -83,6 +112,9 @@ tu_cs_init(struct tu_cs *cs,
++    cs->mode = mode;
++    cs->next_bo_size = initial_size;
++    cs->name = name;
+++#ifdef TU_HAS_DARWIN
+++   tu_cs_resources_begin(cs);
+++#endif
++ }
++ 
++ /**
++@@ -93,7 +125,7 @@ tu_cs_init_external(struct tu_cs *cs, struct tu_device *device,
++                     uint32_t *start, uint32_t *end, uint64_t iova,
++                     bool writeable)
++ {
++-   memset(cs, 0, sizeof(*cs));
+++   memset((void *)cs, 0, offsetof(struct tu_cs, resource_serial)); /* (it records no resources of its own) */
++ 
++    cs->device = device;
++    cs->mode = TU_CS_MODE_EXTERNAL;
++@@ -120,6 +152,9 @@ tu_cs_init_suballoc(struct tu_cs *cs, struct tu_device *device,
++    cs->start = cs->reserved_end = cs->cur = start;
++    cs->end = end;
++    cs->refcount_bo = tu_bo_get_ref(suballoc_bo->bo);
+++#ifdef TU_HAS_DARWIN
+++   tu_cs_resources_begin(cs);
+++#endif
++ }
++ 
++ /**
++@@ -644,6 +679,9 @@ tu_cs_reset(struct tu_cs *cs)
++    cs->pkt = nullptr;
++    cs->darwin_trace_event_opcode = 0;
++    util_dynarray_clear(&cs->resource_ranges);
+++#ifdef TU_HAS_DARWIN
+++   tu_cs_resources_begin(cs);
+++#endif
++ 
++    if (cs->mode == TU_CS_MODE_EXTERNAL) {
++       assert(!cs->read_only.bo_count && !cs->read_write.bo_count &&
++diff --git a/src/freedreno/vulkan/tu_cs.h b/src/freedreno/vulkan/tu_cs.h
++index e342c6d..6e99405 100644
++--- a/src/freedreno/vulkan/tu_cs.h
+++++ b/src/freedreno/vulkan/tu_cs.h
++@@ -128,6 +128,16 @@ struct tu_cs
++    uint32_t darwin_trace_event_line;
++ 
++    tu_crb crb(uint32_t nregs);
+++
+++   /* What resource_ranges holds already: a number no other state of any stream's list has had, but for what was appended since; the
+++    * place (+ 1) a range was last put, by its hash; and the lists that were taken over whole: each tile calls the same streams, and going
+++    * through their hundreds of ranges every time took a fifth of the recording. */
+++   uint64_t resource_serial;
+++   uint16_t resource_places[64];
+++   struct {
+++      uint64_t serial;
+++      uint32_t count;
+++   } resource_taken[4];
++ };
++ 
++ static inline VkResult
++diff --git a/src/freedreno/vulkan/tu_knl_darwin.cc b/src/freedreno/vulkan/tu_knl_darwin.cc
++index 104e022..52f38c1 100644
++--- a/src/freedreno/vulkan/tu_knl_darwin.cc
+++++ b/src/freedreno/vulkan/tu_knl_darwin.cc
++@@ -2403,8 +2403,34 @@ struct tu_darwin_queue_submit {
++    uint32_t fallback_reasons;
++    uint64_t recording_ids[256];
++    unsigned recording_count;
+++   /* What was added lately, by hash: a set bound for every draw names the same resources each time, and looking up and sorting the
+++    * tens of thousands of repetitions took most of a frame's processor time. */
+++   struct tu_resource_range added[1024];
+++   const struct tu_descriptor_set *added_sets[256];
++ };
++ 
+++static bool
+++darwin_submit_add_ranges(struct tu_darwin_queue_submit *submit, const struct tu_resource_range *ranges, size_t count)
+++{
+++   for (size_t i = 0; i < count; i++) {
+++      const struct tu_resource_range *range = &ranges[i];
+++      if (!range->iova || !range->size)
+++         continue;
+++
+++      const uint64_t hash = (range->iova ^ (range->size << 20) ^ range->access) * 0x9e3779b97f4a7c15ull;
+++      struct tu_resource_range *added = &submit->added[hash >> 54];
+++      if (added->iova == range->iova && added->size == range->size && added->access == range->access)
+++         continue;
+++
+++      struct tu_resource_range *target = (struct tu_resource_range *)
+++         util_dynarray_grow(&submit->ranges, struct tu_resource_range, 1);
+++      if (!target)
+++         return false;
+++      *added = *target = *range;
+++   }
+++   return true;
+++}
+++
++ struct darwin_submit_resource {
++    struct tu_bo *bo;
++    uint32_t access;
++@@ -2465,14 +2491,8 @@ tu_darwin_submit_add_cs_resources(struct tu_device *dev, void *_submit,
++       return submit->result = tu_cs_get_record_result(cs);
++ 
++    const size_t count = util_dynarray_num_elements(&cs->resource_ranges, struct tu_resource_range);
++-   if (!count)
++-      return submit->result;
++-
++-   void *target = util_dynarray_grow_bytes(&submit->ranges, count, sizeof(struct tu_resource_range));
++-   if (!target)
++-      return submit->result = VK_ERROR_OUT_OF_HOST_MEMORY;
++-
++-   memcpy(target, cs->resource_ranges.data, count * sizeof(struct tu_resource_range));
+++   if (!darwin_submit_add_ranges(submit, (const struct tu_resource_range *)cs->resource_ranges.data, count))
+++      submit->result = VK_ERROR_OUT_OF_HOST_MEMORY;
++    return submit->result;
++ }
++ 
++@@ -2498,16 +2518,15 @@ tu_darwin_submit_add_resources(struct tu_device *dev, void *_submit,
++    }
++ 
++    const size_t count = util_dynarray_num_elements(&cmd->resource_ranges, struct tu_resource_range);
++-   if (count) {
++-      void *target = util_dynarray_grow_bytes(&submit->ranges, count, sizeof(struct tu_resource_range));
++-      if (!target)
++-         return submit->result = VK_ERROR_OUT_OF_HOST_MEMORY;
++-
++-      memcpy(target, cmd->resource_ranges.data, count * sizeof(struct tu_resource_range));
++-   }
+++   if (!darwin_submit_add_ranges(submit, (const struct tu_resource_range *)cmd->resource_ranges.data, count))
+++      return submit->result = VK_ERROR_OUT_OF_HOST_MEMORY;
++ 
++    util_dynarray_foreach (&cmd->resource_descriptor_sets, struct tu_descriptor_set *, set_ptr) {
++       const struct tu_descriptor_set *set = *set_ptr;
+++      const struct tu_descriptor_set **added = &submit->added_sets[((uintptr_t)set * 0x9e3779b97f4a7c15ull) >> 56];
+++      if (*added == set)
+++         continue;
+++      *added = set;
++       if (set->layout->binding_flags & (VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT |
++                                         VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT)) {
++          submit->fallback_reasons |= TU_RESOURCE_FALLBACK_UPDATE_AFTER_BIND;
++@@ -2515,14 +2534,8 @@ tu_darwin_submit_add_resources(struct tu_device *dev, void *_submit,
++       }
++       if (set->resource_addresses_unknown)
++          submit->fallback_reasons |= TU_RESOURCE_FALLBACK_DEVICE_ADDRESS;
++-      if (!set->resource_count)
++-         continue;
++-
++-      void *target = util_dynarray_grow_bytes(&submit->ranges, set->resource_count, sizeof(*set->resources));
++-      if (!target)
+++      if (!darwin_submit_add_ranges(submit, set->resources, set->resource_count))
++          return submit->result = VK_ERROR_OUT_OF_HOST_MEMORY;
++-
++-      memcpy(target, set->resources, set->resource_count * sizeof(*set->resources));
++    }
++    return submit->result;
++ }
++@@ -2583,21 +2596,33 @@ darwin_native_range_compare(const void *left, const void *right)
++    return a->offset < b->offset ? -1 : a->offset > b->offset;
++ }
++ 
+++/* One range per BO and access, from the first byte used to the last: the GPU is coherent here, and the kernel only wants to know which
+++ * BOs a submission uses and how. */
++ static VkResult
++ darwin_add_native_range(struct tu_darwin_queue_submit *submit, struct tu_bo *bo,
++-                       uint64_t offset, uint64_t bytes, uint32_t access)
+++                       uint64_t offset, uint64_t bytes, uint32_t access, uint16_t (*indices)[3])
++ {
++    if (bo->darwin_alloc_flags & TU_BO_ALLOC_GPU_READ_ONLY)
++       access &= ~TU_RESOURCE_WRITE;
++    if (!access)
++       return VK_SUCCESS;
++ 
+++   uint16_t *index = &indices[bo->gem_handle][access - 1];
+++   if (*index) {
+++      NativeAdrenoAbiSubmitResourceV2 *known = util_dynarray_element(&submit->native_ranges, NativeAdrenoAbiSubmitResourceV2, *index - 1);
+++      const uint64_t end = MAX2(known->offset + known->bytes, offset + bytes);
+++      known->offset = MIN2(known->offset, offset);
+++      known->bytes = end - known->offset;
+++      return VK_SUCCESS;
+++   }
+++
++    NativeAdrenoAbiSubmitResourceV2 *range = (NativeAdrenoAbiSubmitResourceV2 *)
++       util_dynarray_grow(&submit->native_ranges, NativeAdrenoAbiSubmitResourceV2, 1);
++    if (!range)
++       return VK_ERROR_OUT_OF_HOST_MEMORY;
++ 
++    *range = {bo->darwin_handle, offset, bytes, access, 0};
+++   *index = util_dynarray_num_elements(&submit->native_ranges, NativeAdrenoAbiSubmitResourceV2);
++    return VK_SUCCESS;
++ }
++ 
++@@ -2607,6 +2632,8 @@ darwin_collect_submit_resources(struct tu_device *dev, struct tu_darwin_queue_su
++ {
++    struct darwin_retire_state *retire = (struct darwin_retire_state *)dev->darwin_retire;
++    uint16_t object_indices[DARWIN_NATIVE_BO_LIMIT + 1] = {};
+++   uint16_t range_indices[DARWIN_NATIVE_BO_LIMIT + 1][3] = {};
+++   struct tu_bo *bo = NULL;
++ 
++    util_dynarray_foreach (&submit->commands, NativeAdrenoAbiSubmitBuffer, ib) {
++       struct tu_resource_range *range = (struct tu_resource_range *)
++@@ -2623,7 +2650,8 @@ darwin_collect_submit_resources(struct tu_device *dev, struct tu_darwin_queue_su
++       if (!range->iova || !range->size)
++          continue;
++ 
++-      struct tu_bo *bo = darwin_lookup_bo_locked(retire, range->iova, range->size);
+++      if (!bo || range->iova < bo->iova || range->iova + range->size > bo->iova + bo->size)
+++         bo = darwin_lookup_bo_locked(retire, range->iova, range->size);
++       if (!bo) {
++          submit->fallback_reasons |= TU_RESOURCE_FALLBACK_DEVICE_ADDRESS;
++          continue;
++@@ -2641,7 +2669,7 @@ darwin_collect_submit_resources(struct tu_device *dev, struct tu_darwin_queue_su
++       }
++ 
++       result = darwin_add_native_range(submit, bo, range->iova - bo->iova,
++-                                       range->size, range->access);
+++                                       range->size, range->access, range_indices);
++       if (result != VK_SUCCESS)
++          break;
++    }
++@@ -2670,19 +2698,6 @@ darwin_collect_submit_resources(struct tu_device *dev, struct tu_darwin_queue_su
++    const uint32_t range_count =
++       util_dynarray_num_elements(&submit->native_ranges, NativeAdrenoAbiSubmitResourceV2);
++    qsort(ranges, range_count, sizeof(*ranges), darwin_native_range_compare);
++-   uint32_t merged = 0;
++-   for (uint32_t i = 0; i < range_count; i++) {
++-      if (merged && ranges[merged - 1].handle == ranges[i].handle &&
++-          ranges[merged - 1].access == ranges[i].access &&
++-          ranges[i].offset <= ranges[merged - 1].offset + ranges[merged - 1].bytes) {
++-         const uint64_t end = MAX2(ranges[merged - 1].offset + ranges[merged - 1].bytes,
++-                                  ranges[i].offset + ranges[i].bytes);
++-         ranges[merged - 1].bytes = end - ranges[merged - 1].offset;
++-      } else {
++-         ranges[merged++] = ranges[i];
++-      }
++-   }
++-   submit->native_ranges.size = merged * sizeof(*ranges);
++    qsort(submit->resources.data,
++       util_dynarray_num_elements(&submit->resources, struct darwin_submit_resource),
++       sizeof(struct darwin_submit_resource), darwin_resource_handle_compare);
++@@ -3862,6 +3877,10 @@ tu_knl_darwin_load(struct tu_instance *instance)
++    }
++ 
++    device->heap.size = tu_get_system_heap_size(device);
+++   /* A process whose sandbox keeps the memory's size from it (WebKit's GPU process) reads 0, and a heap of 0 has no allocation. */
+++   if (!device->heap.size) {
+++      device->heap.size = 3ull << 30;
+++   }
++    device->heap.used = 0u;
++    device->heap.flags = VK_MEMORY_HEAP_DEVICE_LOCAL_BIT;
++ 
+diff --git a/patches/mesa/turnip-darwin-submit-thread-priority.patch b/patches/mesa/turnip-darwin-submit-thread-priority.patch
+new file mode 100644
+index 0000000..7d46c38
+--- /dev/null
++++ b/patches/mesa/turnip-darwin-submit-thread-priority.patch
+@@ -0,0 +1,31 @@
++diff --git a/src/vulkan/runtime/vk_queue.c b/src/vulkan/runtime/vk_queue.c
++index b6b8ba7..965a2e2 100644
++--- a/src/vulkan/runtime/vk_queue.c
+++++ b/src/vulkan/runtime/vk_queue.c
++@@ -26,6 +26,11 @@
++ #include "util/perf/cpu_trace.h"
++ #include "util/u_debug.h"
++ #include <inttypes.h>
+++#ifdef __APPLE__
+++#include <pthread.h>
+++#include <stdlib.h>
+++#include <string.h>
+++#endif
++ 
++ #include "vk_alloc.h"
++ #include "vk_command_buffer.h"
++@@ -735,6 +740,14 @@ vk_queue_submit_thread_func(void *_data)
++    struct vk_queue *queue = _data;
++    VkResult result;
++ 
+++#ifdef __APPLE__
+++   /* Every frame goes through here: not behind all the system's other threads, and in the compositor, a daemon whose classes
+++    * count for less, at the priority its own threads have. */
+++   pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+++   if (!strcmp(getprogname(), "backboardd"))
+++      pthread_setschedparam(pthread_self(), SCHED_RR, &(struct sched_param){ .sched_priority = 54 });
+++#endif
+++
++    mtx_lock(&queue->submit.mutex);
++ 
++    while (queue->submit.thread_run) {
+diff --git a/patches/mesa/turnip-pipeline-program-by-reference.patch b/patches/mesa/turnip-pipeline-program-by-reference.patch
+new file mode 100644
+index 0000000..6825ca8
+--- /dev/null
++++ b/patches/mesa/turnip-pipeline-program-by-reference.patch
+@@ -0,0 +1,137 @@
++diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
++--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
+++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
++@@ -6078,7 +6078,7 @@
++ 
++    vk_cmd_set_dynamic_graphics_state(&cmd->vk,
++                                      &gfx_pipeline->dynamic_state);
++-   cmd->state.program = pipeline->program;
+++   cmd->state.program = &pipeline->program;
++ 
++    cmd->state.load_state = pipeline->load_state;
++    cmd->state.prim_order_gmem = pipeline->prim_order.state_gmem;
++@@ -8392,7 +8392,7 @@
++    uint32_t dwords = 0;
++    const struct tu_push_constant_range *shared_consts =
++       compute ? &cmd->state.shaders[MESA_SHADER_COMPUTE]->const_state.push_consts :
++-      &cmd->state.program.shared_consts;
+++      &cmd->state.program->shared_consts;
++ 
++    dwords = tu6_const_size(cmd, shared_consts, compute);
++ 
++@@ -8429,7 +8429,7 @@
++          tu_get_descriptors_state(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS);
++       for (uint32_t type = MESA_SHADER_VERTEX; type <= MESA_SHADER_FRAGMENT; type++) {
++          const struct tu_program_descriptor_linkage *link =
++-            &cmd->state.program.link[type];
+++            &cmd->state.program->link[type];
++          tu6_emit_per_stage_push_consts(&cs, &link->tu_const_state,
++                                         &link->const_state,
++                                         (mesa_shader_stage) type,
++@@ -8674,7 +8674,7 @@
++ fs_params_offset(struct tu_cmd_buffer *cmd)
++ {
++    const struct tu_program_descriptor_linkage *link =
++-      &cmd->state.program.link[MESA_SHADER_FRAGMENT];
+++      &cmd->state.program->link[MESA_SHADER_FRAGMENT];
++    const struct ir3_const_state *const_state = &link->const_state;
++ 
++    if (const_state->num_driver_params <= IR3_DP_FS_DYNAMIC)
++@@ -8693,7 +8693,7 @@
++ fs_params_size(struct tu_cmd_buffer *cmd)
++ {
++    const struct tu_program_descriptor_linkage *link =
++-      &cmd->state.program.link[MESA_SHADER_FRAGMENT];
+++      &cmd->state.program->link[MESA_SHADER_FRAGMENT];
++    const struct ir3_const_state *const_state = &link->const_state;
++ 
++    return DIV_ROUND_UP(const_state->num_driver_params - IR3_DP_FS_DYNAMIC, 4);
++@@ -8956,16 +8956,16 @@
++       }
++    }
++ 
++-   const struct tu_program_state *program = &cmd->state.program;
+++   const struct tu_program_state *program = cmd->state.program;
++    struct tu_render_pass_state *rp = &cmd->state.rp;
++ 
++    trace_start_draw(
++       &cmd->rp_trace, &cmd->draw_cs, cmd, draw_count,
++-      cmd->state.program.stage_blake3[MESA_SHADER_VERTEX],
++-      cmd->state.program.stage_blake3[MESA_SHADER_TESS_CTRL],
++-      cmd->state.program.stage_blake3[MESA_SHADER_TESS_EVAL],
++-      cmd->state.program.stage_blake3[MESA_SHADER_GEOMETRY],
++-      cmd->state.program.stage_blake3[MESA_SHADER_FRAGMENT]);
+++      (char *) program->stage_blake3[MESA_SHADER_VERTEX],
+++      (char *) program->stage_blake3[MESA_SHADER_TESS_CTRL],
+++      (char *) program->stage_blake3[MESA_SHADER_TESS_EVAL],
+++      (char *) program->stage_blake3[MESA_SHADER_GEOMETRY],
+++      (char *) program->stage_blake3[MESA_SHADER_FRAGMENT]);
++ 
++    /* Emit state first, because it's needed for bandwidth calculations */
++    uint32_t dynamic_draw_state_dirty = 0;
++@@ -9046,7 +9046,7 @@
++    }
++ 
++    if (cmd->device->physical_device->info->props.has_rt_workaround &&
++-       cmd->state.program.uses_ray_intersection) {
+++       cmd->state.program->uses_ray_intersection) {
++       tu_set_render_mode<CHIP>(cs, { .shader_uses_rt = true });
++    }
++ 
++@@ -9303,7 +9303,7 @@
++ vs_params_offset(struct tu_cmd_buffer *cmd)
++ {
++    const struct tu_program_descriptor_linkage *link =
++-      &cmd->state.program.link[MESA_SHADER_VERTEX];
+++      &cmd->state.program->link[MESA_SHADER_VERTEX];
++    const struct ir3_const_state *const_state = &link->const_state;
++ 
++    uint32_t param_offset =
++diff --git a/src/freedreno/vulkan/tu_cmd_buffer.h b/src/freedreno/vulkan/tu_cmd_buffer.h
++--- a/src/freedreno/vulkan/tu_cmd_buffer.h
+++++ b/src/freedreno/vulkan/tu_cmd_buffer.h
++@@ -466,7 +466,11 @@
++ 
++    struct tu_shader *shaders[MESA_SHADER_STAGES];
++ 
++-   struct tu_program_state program;
+++   /* The bound pipeline's own: 10 KB, most of it the linkage of stages it does
+++    * not have, that a copy for each draw's pipeline drove out of the cache.
+++    * NULL before the first pipeline; only draws read it.
+++    */
+++   const struct tu_program_state *program;
++ 
++    struct tu_render_pass_state rp;
++ 
++diff --git a/src/freedreno/vulkan/tu_pipeline.cc b/src/freedreno/vulkan/tu_pipeline.cc
++--- a/src/freedreno/vulkan/tu_pipeline.cc
+++++ b/src/freedreno/vulkan/tu_pipeline.cc
++@@ -2934,7 +2934,7 @@
++    tu_create_fdm_bin_patchpoint(cmd, cs, size, TU_FDM_NONE,
++                                 fdm_apply_viewports, state);
++    cmd->state.rp.shared_viewport |= !cmd->state.per_view_viewport &&
++-      !cmd->state.program.per_layer_viewport;
+++      !cmd->state.program->per_layer_viewport;
++ }
++ 
++ static const enum mesa_vk_dynamic_graphics_state tu_scissor_state[] = {
++@@ -4379,8 +4379,8 @@
++                cmd->state.dirty & (TU_CMD_DIRTY_SUBPASS | TU_CMD_DIRTY_SHADING_RATE),
++                &cmd->vk.dynamic_graphics_state.fsr,
++                cmd->state.subpass->fsr_attachment != VK_ATTACHMENT_UNUSED,
++-               cmd->state.program.writes_shading_rate,
++-               cmd->state.program.reads_shading_rate);
+++               cmd->state.program->writes_shading_rate,
+++               cmd->state.program->reads_shading_rate);
++    }
++    DRAW_STATE_COND(rast, TU_DYNAMIC_STATE_RAST,
++                    cmd->state.dirty & (TU_CMD_DIRTY_SUBPASS |
++@@ -4406,7 +4406,7 @@
++                    cmd->state.shaders[MESA_SHADER_VERTEX],
++                    cmd->state.shaders[MESA_SHADER_TESS_CTRL],
++                    cmd->state.shaders[MESA_SHADER_TESS_EVAL],
++-                   &cmd->state.program,
+++                   cmd->state.program,
++                    cmd->vk.dynamic_graphics_state.ts.patch_control_points);
++    if (!cmd->device->physical_device->info->props.has_coherent_ubwc_flag_caches) {
++       DRAW_STATE_COND(prim_mode_sysmem,
+diff --git a/patches/mesa/turnip-scanout-images.patch b/patches/mesa/turnip-scanout-images.patch
+new file mode 100644
+index 0000000..372a8da
+--- /dev/null
++++ b/patches/mesa/turnip-scanout-images.patch
+@@ -0,0 +1,33 @@
++diff --git a/src/freedreno/vulkan/tu_image.cc b/src/freedreno/vulkan/tu_image.cc
++--- a/src/freedreno/vulkan/tu_image.cc
+++++ b/src/freedreno/vulkan/tu_image.cc
++@@ -509,6 +509,20 @@
++    }
++ 
++    return true;
+++}
+++
+++/* Images this thread makes with linear tiling are compressed ones instead, laid
+++ * out from the start of their memory: the display's framebuffers, which the
+++ * display controller reads compressed (Metal's surfaces are linear images).
+++ */
+++static __thread bool tu_scanout_images;
+++
+++extern "C" PUBLIC void tu_darwin_scanout_images(bool on);
+++
+++extern "C" PUBLIC void
+++tu_darwin_scanout_images(bool on)
+++{
+++   tu_scanout_images = on;
++ }
++ 
++ template <chip CHIP>
++@@ -524,7 +538,7 @@
++    bool force_disable_linear_fallback = false;
++ 
++    /* use linear tiling if requested */
++-   if (pCreateInfo->tiling == VK_IMAGE_TILING_LINEAR) {
+++   if (pCreateInfo->tiling == VK_IMAGE_TILING_LINEAR && !tu_scanout_images) {
++       force_linear_tile = true;
++    }
++ 

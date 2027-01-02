@@ -1,0 +1,442 @@
+diff --git a/components.toml b/components.toml
+index 1675ac2..5d79f53 100644
+--- a/components.toml
++++ b/components.toml
+@@ -645,3 +645,60 @@ runtime_identifiers = ["QcomIris", "QcomIrisService"]
+ build_stage = "embedded"
+ build = []
+ outputs = []
++
++[[component]]
++id = "NativeUfs"
++kind = "driver"
++function = "SM7325 UFS queues, SMMU mappings and device storage windows"
++scope = "soc"
++repository = "https://github.com/RigoLigoRLC/unixnu-nativeufs.git"
++revision = "06b3a102e78c3129b4645416a52ac23f5523f3cb"
++path = "drivers/NativeUfs"
++hardware = ["SM7325 UFS controller", "Qualcomm SMMU v2"]
++os_abi = ["ipados-17.7.11-21H461", "IOStorageFamily"]
++board_dependencies = ["native-ufs-smmu-reg", "native-ufs-stream-id", "native-ufs-interrupt", "userdata windows", "Apple storage bindings"]
++verified_devices = ["gts7fewifi"]
++dependencies = []
++source_files = ["NativeUfs.cpp"]
++runtime_identifiers = ["NativeUfs", "org.blu-sharky.NativeUfs"]
++build_stage = "embedded"
++build = []
++outputs = ["build/native-ufs/libNativeUfs.a", "build/native-ufs/bindings.json"]
++
++[[component]]
++id = "NativeUsbDebug"
++kind = "driver"
++function = "SM7325 DWC3 USB kernel log, task snapshots and reboot-to-fastboot command"
++scope = "board"
++repository = "https://github.com/RigoLigoRLC/unixnu-sm-t733.git"
++revision = "c2e5e71357764a37cf7eae19cbdc24644d0fd6e9"
++path = "drivers/NativeUsbDebug"
++hardware = ["SM7325 DWC3 and SNPS femto PHY"]
++os_abi = ["ipados-17.7.11-21H461"]
++board_dependencies = ["native-usb-debug-config ADT property"]
++verified_devices = ["gts7fewifi"]
++dependencies = []
++source_files = ["native_usb_debug.c", "native_usb_log.c", "native_usb_tasks.c", "native_usb_thread_snapshot.c", "NOTICE"]
++runtime_identifiers = ["NativeUsbDebug"]
++build_stage = "embedded"
++build = []
++outputs = []
++
++[[component]]
++id = "Adreno6xx"
++kind = "driver"
++function = "Adreno 642L kernel GPU driver (A6xx port of Adreno740)"
++scope = "gpu"
++repository = "https://github.com/RigoLigoRLC/unixnu-adreno6xx.git"
++revision = "fa0622067e875828abcc1a4c43e7d1ff62227b31"
++path = "drivers/Adreno6xx"
++hardware = ["Adreno 642L", "SM7325"]
++os_abi = ["ipados-17.7.11-21H461"]
++board_dependencies = ["A660 firmware", "GPU resources", "interrupt lines"]
++verified_devices = []
++dependencies = []
++source_files = ["NativeAdrenoService.cpp"]
++runtime_identifiers = ["NativeAdrenoA6xx"]
++build_stage = "kernel"
++build = []
++outputs = []
+diff --git a/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c b/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c
+index fb997ce..92e7fc9 100644
+--- a/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c
++++ b/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c
+@@ -208,6 +208,11 @@ STATIC EFI_BLOCK_IO_PROTOCOL  mBlockIo = {
+   RamBlockFlush
+ };
+ 
++// Boards whose shim cannot use the default address override this in the DSC.
++#ifndef UNIXNU_PAYLOAD_MAILBOX
++#define UNIXNU_PAYLOAD_MAILBOX  0xA70FF000ULL
++#endif
++
+ STATIC
+ VOID
+ PublishInitrd (
+@@ -224,7 +229,7 @@ PublishInitrd (
+   UINT64      End;
+   EFI_HANDLE  Handle;
+ 
+-  CONST UINT64 *Mailbox = (CONST UINT64 *)(UINTN)0xA70FF000ULL;
++  CONST UINT64 *Mailbox = (CONST UINT64 *)(UINTN)UNIXNU_PAYLOAD_MAILBOX;
+ 
+   if ((Mailbox[0] == 0x314B44524E584E55ULL) && (Mailbox[1] != 0) &&
+       (Mailbox[2] >= PACKED_HEADER_SIZE) && (Mailbox[2] <= 256ULL * 1024 * 1024) &&
+@@ -235,7 +240,7 @@ PublishInitrd (
+     End   = Mailbox[1] + Mailbox[2];
+     DEBUG ((DEBUG_ERROR, "UNIXNURAMDISK: using embedded payload mailbox 0x%lx-0x%lx\n", Start, End));
+   } else {
+-    Chosen = FdtPathOffset (Fdt, "/chosen");
++    Chosen = (Fdt != NULL) ? FdtPathOffset (Fdt, "/chosen") : -1;
+     StartProp = (Chosen >= 0) ? FdtGetProp (Fdt, Chosen, "linux,initrd-start", &StartLength) : NULL;
+     EndProp   = (Chosen >= 0) ? FdtGetProp (Fdt, Chosen, "linux,initrd-end", &EndLength) : NULL;
+     if ((StartProp != NULL) && (EndProp != NULL) &&
+@@ -333,7 +338,9 @@ UniXNURamDiskDxeEntry (
+ 
+   Hob = GetFirstGuidHob (&mEntryArgHobGuid);
+   if (Hob == NULL) {
+-    DEBUG ((DEBUG_ERROR, "UNIXNURAMDISK: no entry argument HOB\n"));
++    // SEC versions without the entry argument HOB can still hand over a payload through the mailbox.
++    DEBUG ((DEBUG_ERROR, "UNIXNURAMDISK: no entry argument HOB, mailbox only\n"));
++    PublishInitrd (NULL);
+     return EFI_SUCCESS;
+   }
+ 
+diff --git a/package/UniXNUPkg/Library/UniXNULib/Menu.c b/package/UniXNUPkg/Library/UniXNULib/Menu.c
+index e3e4619..37ceb7c 100644
+--- a/package/UniXNUPkg/Library/UniXNULib/Menu.c
++++ b/package/UniXNUPkg/Library/UniXNULib/Menu.c
+@@ -167,6 +167,16 @@ UniXNUMenuRun (
+     Events[EventCount++] = gST->ConIn->WaitForKey;
+   }
+ 
++  //
++  // Drop keys left over from the bootloader's key combination, so holding a
++  // volume key into fastboot does not cancel the countdown.
++  //
++  if (Countdown && (gST->ConIn != NULL)) {
++    gBS->Stall (300 * 1000);
++    while (!EFI_ERROR (gST->ConIn->ReadKeyStroke (gST->ConIn, &Key))) {
++    }
++  }
++
+   UserActive      = FALSE;
+   RotateAccum     = 0;
+   LastShownSecond = -2;
+diff --git a/patches/xnu/zzy-native-gpu-addon-mount.patch b/patches/xnu/zzy-native-gpu-addon-mount.patch
+index 53c51e1..b80f0c1 100644
+--- a/patches/xnu/zzy-native-gpu-addon-mount.patch
++++ b/patches/xnu/zzy-native-gpu-addon-mount.patch
+@@ -2,7 +2,7 @@ diff --git a/bsd/kern/kern_exec.c b/bsd/kern/kern_exec.c
+ index a5ff474..4704203 100644
+ --- a/bsd/kern/kern_exec.c
+ +++ b/bsd/kern/kern_exec.c
+-@@ -7193,6 +7193,323 @@ uint64_t native_owner_data_seed_base, native_owner_data_seed_size;
++@@ -7193,6 +7193,333 @@ uint64_t native_owner_data_seed_base, native_owner_data_seed_size;
+  uint8_t native_owner_data_seed_sha256[32];
+  char native_owner_data_device_path[64];
+  
+@@ -305,12 +305,22 @@ index a5ff474..4704203 100644
+ +	static const char extensions_source[] = "/private/var/ngpu/addons", extensions_point[] = "/System/Library/Extensions";
+ +	static const char daemons_source[] = "/private/var/ngpu/daemons", daemons_point[] = "/System/Library/LaunchDaemons";
+ +	native_gpu_addon_mount(p, scratch, 0x400, extensions_source, sizeof(extensions_source), extensions_point,
+-+	    sizeof(extensions_point), "/System/Library/Extensions/AGXMetalA10.bundle",
+++	    sizeof(extensions_point), "/System/Library/Extensions/AppleMetalGLRenderer.bundle",
+ +	    "/System/Library/Extensions/NativeAdrenoMetal.bundle/Info.plist", &native_gpu_addon_stage,
+ +	    &native_gpu_addon_status);
+ +	native_gpu_addon_mount(p, scratch, 0x600, daemons_source, sizeof(daemons_source), daemons_point, sizeof(daemons_point),
+ +	    "/System/Library/LaunchDaemons/com.apple.backboardd.plist",
+ +	    "/System/Library/LaunchDaemons/org.blu-sharky.adrenoprobed.plist", &native_gpu_addon2_stage, &native_gpu_addon2_status);
+++	/* The iPhone's default wallpaper: both of its layers, whole, with WebP images as the iPad's below. */
+++	static const char iphone_source[] = "/private/var/ngpu/wallpaper/7565.iOS_17-375w-812h@3x~iphone.wallpaper", iphone_point[] =
+++	    "/Library/Wallpaper/Collections/iOS_17~iphone.wallpaperCollection/Wallpapers/7565.iOS_17-375w-812h@3x~iphone.wallpaper";
+++	volatile int iphone_stage = 0, iphone_status = -1;
+++	native_gpu_addon_mount(p, scratch, 0x800, iphone_source, sizeof(iphone_source), iphone_point, sizeof(iphone_point),
+++	    "/Library/Wallpaper/Collections/iOS_17~iphone.wallpaperCollection/Wallpapers/7565.iOS_17-375w-812h@3x~iphone.wallpaper/"
+++	    "Wallpaper.plist",
+++	    "/Library/Wallpaper/Collections/iOS_17~iphone.wallpaperCollection/Wallpapers/7565.iOS_17-375w-812h@3x~iphone.wallpaper/"
+++	    "7565.iOS_17_Background-375w-812h@3x~iphone.ca/assets/Lock Light.webp", &iphone_stage, &iphone_status);
+++	printf("wallpaper: the iPhone's view: stage %d status %d\n", iphone_stage, iphone_status);
+ +	/* The default iPadOS 17 wallpaper's layered animation with PNG images in place of its HEIC ones (no hardware HEVC decoder here).
+ +	 * The overlay carries the animation's documents and the PNG images; the sealed assets directory stays visible below it. */
+ +	static const char wallpaper_source[] = "/private/var/ngpu/wallpaper",
+diff --git a/scripts/build-xnu-4k-baseline.sh b/scripts/build-xnu-4k-baseline.sh
+index e183de2..bdfa571 100755
+--- a/scripts/build-xnu-4k-baseline.sh
++++ b/scripts/build-xnu-4k-baseline.sh
+@@ -65,6 +65,12 @@ done
+ fi
+ export XNU_AVAILABILITY_PL=$ROOT/.cache/fakeroot/usr/local/libexec/availability.pl
+ python3 scripts/prepare-xnu-source.py
++# Boards with a NativeUsbDebug driver list its sources in conf/files through a device patch.
++if [ -d "$ROOT/drivers/NativeUsbDebug" ]; then
++  cp -p "$ROOT"/drivers/NativeUsbDebug/*.[ch] "$ROOT/.cache/xnu-work/bsd/dev/"
++  mv "$ROOT/.cache/xnu-work/bsd/dev/native_usb_thread_snapshot.c" "$ROOT/.cache/xnu-work/osfmk/kern/"
++  cp -p "$ROOT/drivers/NativeUsbDebug/native_usb_tasks.h" "$ROOT/.cache/xnu-work/osfmk/kern/"
++fi
+ # A Linux host builds with upstream clang and GNU tools (scripts/linux): rewrite the few sources that assume
+ # Apple's, and pass xnu's make what a Mac provides itself (host compiler, mig, memory and CPU counts).
+ XNU_HOST_MAKE_ARGS=()
+@@ -160,6 +166,19 @@ if [ "$(uname -s)" = Linux ]; then
+ fi
+ # The baseline builds the kernel; `all` also checks the Apple kext export ABI.
+ EXTRA_MAKE_ARGS=()
++NATIVE_USB_DEBUG=${XNU_NATIVE_USB_DEBUG:-0}
++USB_OBJECT_ROOT=$ROOT/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837
++USB_MODE_STAMP=$USB_OBJECT_ROOT/.native-usb-debug-mode
++if [ "$(cat "$USB_MODE_STAMP" 2>/dev/null || echo 0)" != "$NATIVE_USB_DEBUG" ]; then
++  rm -f "$USB_OBJECT_ROOT"/bsd/DEVELOPMENT/{bsd_init,native_usb_debug,native_usb_log,native_usb_tasks}.o \
++    "$USB_OBJECT_ROOT"/osfmk/DEVELOPMENT/{native_usb_thread_snapshot,serial_console,debug}.o \
++    "$USB_OBJECT_ROOT/pexpert/DEVELOPMENT/pe_kprintf.o"
++  mkdir -p "$USB_OBJECT_ROOT"
++  printf '%s\n' "$NATIVE_USB_DEBUG" > "$USB_MODE_STAMP"
++fi
++for USB_OBJECT in native_usb_debug native_usb_log native_usb_tasks native_usb_thread_snapshot serial_console pe_kprintf debug; do
++  EXTRA_MAKE_ARGS+=("${USB_OBJECT}.o_CFLAGS_ADD=-DXNU_NATIVE_USB_DEBUG=$NATIVE_USB_DEBUG")
++done
+ # A fileset boot replaces com.apple.kernel inside a kernel collection: the
+ # native executable must carry chained fixups and split-segment records.
+ EXTRA_MAKE_ARGS+=("XNU_KERNEL_CHAINED_FIXUPS=${XNU_KERNEL_CHAINED_FIXUPS:-0}")
+@@ -307,7 +326,9 @@ if [ "$OWNER_ROOT_PROBE" != 0 ] && [ "$OWNER_ROOT_PROBE" != 1 ]; then
+   echo 'XNU_VERIFIED_ROOT_PROBE must be 0 or 1' >&2
+   exit 1
+ fi
+-if [ "$OWNER_ROOT_PROBE" = 1 ] && { [ "${XNU_SOURCE_CORECRYPTO14:-0}" != 1 ] || [ "${XNU_CRYPTO_BOOTSTRAP:-source}" != prelinked ]; }; then
++# Boards with their own verified UFS root link the provider and the signed policies without the start-up probe.
++OWNER_ROOT_PROVIDER=${XNU_VERIFIED_ROOT_PROVIDER:-$OWNER_ROOT_PROBE}
++if [ "$OWNER_ROOT_PROVIDER" = 1 ] && { [ "${XNU_SOURCE_CORECRYPTO14:-0}" != 1 ] || [ "${XNU_CRYPTO_BOOTSTRAP:-source}" != prelinked ]; }; then
+   echo 'The owner crypto probe requires the qualified original prelinked crypto provider' >&2
+   exit 1
+ fi
+@@ -317,7 +338,7 @@ if [ "$OWNER_ROOT_AUDIT" != 0 ] && [ "$OWNER_ROOT_AUDIT" != 1 ]; then
+   exit 1
+ fi
+ # Source storage verifies its root windows with the source corecrypto adapter instead of the probe.
+-if [ "$OWNER_ROOT_AUDIT" = 1 ] && [ "$OWNER_ROOT_PROBE" != 1 ] && [ "${XNU_SOURCE_STORAGE:-0}" != 1 ]; then
++if [ "$OWNER_ROOT_AUDIT" = 1 ] && [ "$OWNER_ROOT_PROVIDER" != 1 ] && [ "${XNU_SOURCE_STORAGE:-0}" != 1 ]; then
+   echo 'The root-binding audit requires real owner-verified block crypto' >&2
+   exit 1
+ fi
+@@ -327,7 +348,7 @@ if [ "$OWNER_ROOT_TRUST" != 0 ] && [ "$OWNER_ROOT_TRUST" != 1 ]; then
+   exit 1
+ fi
+ if [ "$OWNER_ROOT_TRUST" = 1 ] && { [ "$OWNER_ROOT_AUDIT" != 1 ] || \
+-   { [ "${XNU_NATIVE_VIRTIO_BLOCK:-0}" != 1 ] && [ "${XNU_SOURCE_STORAGE:-0}" != 1 ]; }; }; then
++   { [ "${XNU_NATIVE_VIRTIO_BLOCK:-0}" != 1 ] && [ "${XNU_SOURCE_STORAGE:-0}" != 1 ] && [ "${XNU_NATIVE_UFS_OWNER_ROOT:-0}" != 1 ]; }; }; then
+   echo 'Owner root acceptance requires actual mounted-media binding and verified block storage' >&2
+   exit 1
+ fi
+@@ -390,7 +411,7 @@ if [ "$(cat "$SHENG_PMGR_STAMP" 2>/dev/null || echo 0)" != "$SHENG_PMGR" ]; then
+   rm -f "$ROOT/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/bsd_init.o"
+   printf '%s\n' "$SHENG_PMGR" > "$SHENG_PMGR_STAMP"
+ fi
+-EXTRA_MAKE_ARGS+=("bsd_init.o_CFLAGS_ADD=-DXNU_SHENG_PMGR=$SHENG_PMGR -DXNU_VERIFIED_ROOT_PROBE=$OWNER_ROOT_PROBE -DXNU_OWNER_ROOT_AUDIT=$OWNER_ROOT_AUDIT -DXNU_OWNER_ROOT_TRUST=$OWNER_ROOT_TRUST -DXNU_ADRENO_FIRMWARE_PROBE=$ADRENO_FIRMWARE_PROBE -DXNU_ADRENO_PM4_PROBE=$ADRENO_PM4_PROBE -DXNU_SMMU4K_PROBE=$SMMU4K_PROBE -DXNU_CONSTANT_UPLOADS_PROBE=$CONSTANT_UPLOADS_PROBE -DXNU_NATIVE_LEGACY_DISPLAY=${XNU_NATIVE_LEGACY_DISPLAY:-0} -DXNU_NATIVE_OFFLINE_GPU=$NATIVE_OFFLINE_GPU")
++EXTRA_MAKE_ARGS+=("bsd_init.o_CFLAGS_ADD=-DXNU_NATIVE_USB_DEBUG=$NATIVE_USB_DEBUG -DXNU_SHENG_PMGR=$SHENG_PMGR -DXNU_VERIFIED_ROOT_PROBE=$OWNER_ROOT_PROBE -DXNU_OWNER_ROOT_AUDIT=$OWNER_ROOT_AUDIT -DXNU_OWNER_ROOT_TRUST=$OWNER_ROOT_TRUST -DXNU_ADRENO_FIRMWARE_PROBE=$ADRENO_FIRMWARE_PROBE -DXNU_ADRENO_PM4_PROBE=$ADRENO_PM4_PROBE -DXNU_SMMU4K_PROBE=$SMMU4K_PROBE -DXNU_CONSTANT_UPLOADS_PROBE=$CONSTANT_UPLOADS_PROBE -DXNU_NATIVE_LEGACY_DISPLAY=${XNU_NATIVE_LEGACY_DISPLAY:-0} -DXNU_NATIVE_OFFLINE_GPU=$NATIVE_OFFLINE_GPU")
+ NATIVE_MOBILE_DISPLAY=${XNU_NATIVE_MOBILE_DISPLAY:-0}
+ if [ "$NATIVE_MOBILE_DISPLAY" != 0 ] && [ "$NATIVE_MOBILE_DISPLAY" != 1 ]; then
+   echo 'XNU_NATIVE_MOBILE_DISPLAY must be 0 or 1' >&2
+@@ -602,9 +623,12 @@ if [ "$NATIVE_ARCH_TIMER" = 1 ] && [ "${XNU_ARMCPU:-0}" != 1 ]; then
+   exit 1
+ fi
+ EXTRA_MAKE_ARGS+=("start.o_SFLAGS_ADD=-DXNU_NATIVE_ARCH_TIMER=$NATIVE_ARCH_TIMER")
++EXTRA_MAKE_ARGS+=("machine_routines.o_CFLAGS_ADD=-DXNU_NATIVE_ARCH_TIMER=$NATIVE_ARCH_TIMER")
++EXTRA_MAKE_ARGS+=("pe_identify_machine.o_CFLAGS_ADD=-DXNU_ARM_DT_PLATFORM=$ARM_DT_PLATFORM")
+ NATIVE_TIMER_STAMP=$ROOT/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/.native-arch-timer-mode
+ if [ "$(cat "$NATIVE_TIMER_STAMP" 2>/dev/null || echo 0)" != "$NATIVE_ARCH_TIMER" ]; then
+   rm -f "$ROOT/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/start.o"
++  rm -f "$ROOT/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/machine_routines.o"
+   printf '%s\n' "$NATIVE_ARCH_TIMER" > "$NATIVE_TIMER_STAMP"
+ fi
+ NATIVE_PAN=${XNU_NATIVE_PAN:-0}
+@@ -673,7 +697,7 @@ if [ "${XNU_SOURCE_CORECRYPTO14:-0}" = 1 ] && [ "$BOOTSTRAP" = 0 ]; then
+     KERNEL_ARCHIVE_DEPENDENCIES="$KERNEL_ARCHIVE_DEPENDENCIES $ARMCPU_ARCHIVE"
+   fi
+   if [ "${XNU_NATIVE_UFS:-0}" = 1 ]; then
+-    UFS_ARCHIVE=$ROOT/build/sheng-ufs/libShengUfs.a
++    UFS_ARCHIVE=${XNU_NATIVE_UFS_ARCHIVE:-$ROOT/build/sheng-ufs/libShengUfs.a}
+     test -f "$UFS_ARCHIVE"
+     KERNEL_EXTRA_ARCHIVES="$KERNEL_EXTRA_ARCHIVES -Wl,-force_load,$UFS_ARCHIVE"
+     KERNEL_ARCHIVE_DEPENDENCIES="$KERNEL_ARCHIVE_DEPENDENCIES $UFS_ARCHIVE"
+@@ -789,7 +813,7 @@ PY_BINDINGS
+     KERNEL_EXTRA_ARCHIVES="$KERNEL_EXTRA_ARCHIVES -Wl,-force_load,$PTHREAD_ARCHIVE"
+     KERNEL_ARCHIVE_DEPENDENCIES="$KERNEL_ARCHIVE_DEPENDENCIES $PTHREAD_ARCHIVE"
+   fi
+-  if [ "$OWNER_ROOT_PROBE" = 1 ]; then
++  if [ "$OWNER_ROOT_PROVIDER" = 1 ]; then
+     VERIFIED_ROOT_ARCHIVE=${XNU_VERIFIED_ROOT_ARCHIVE:-$ROOT/build/verified-root-xnu/libVerifiedRootProbe.a}
+     test -f "$VERIFIED_ROOT_ARCHIVE"
+     KERNEL_EXTRA_ARCHIVES="$KERNEL_EXTRA_ARCHIVES -Wl,-force_load,$VERIFIED_ROOT_ARCHIVE"
+@@ -818,8 +842,9 @@ PY_BINDINGS
+ fi
+ python3 - "${XNU_NATIVE_AES:-0}" "${XNU_NATIVE_AES_ARCHIVE:-$ROOT/build/software-aes/libSoftwareAES.a}" \
+   "${XNU_NATIVE_VIRTIO_BLOCK:-0}" "${XNU_NATIVE_VIRTIO_BLOCK_ARCHIVE:-$ROOT/build/virtio-mmio-block/libVirtioMmioBlock.a}" \
+-  "$OWNER_ROOT_PROBE" "${XNU_VERIFIED_ROOT_ARCHIVE:-$ROOT/build/verified-root-xnu/libVerifiedRootProbe.a}" \
++  "$OWNER_ROOT_PROVIDER" "${XNU_VERIFIED_ROOT_ARCHIVE:-$ROOT/build/verified-root-xnu/libVerifiedRootProbe.a}" \
+   "$NATIVE_RAM_BLOCK" "$ROOT/build/ram-block/libRamBlock.a" \
++  "${XNU_NATIVE_UFS:-0}" "${XNU_NATIVE_UFS_ARCHIVE:-$ROOT/build/sheng-ufs/libShengUfs.a}" \
+   "$ADRENO_FIRMWARE_PROBE" "$ROOT/build/adreno-firmware-probe/libAdrenoFirmwareProbe.a" \
+   "$ADRENO_PM4_PROBE" "$ROOT/build/adreno-pm4-probe/libAdrenoPM4Probe.a" \
+   "$SMMU4K_PROBE" "$ROOT/build/smmu4k-probe/libArmSmmu4KProbe.a" \
+diff --git a/scripts/patch-xnu-entry-probe.py b/scripts/patch-xnu-entry-probe.py
+index fb4100c..3e82807 100644
+--- a/scripts/patch-xnu-entry-probe.py
++++ b/scripts/patch-xnu-entry-probe.py
+@@ -218,6 +218,9 @@ def assemble_c(source, va, workdir, symbols):
+         if not any(base <= text and text + 256 <= base + size for base, size, _, _ in SEGMENTS):
+             raise SystemExit('Invalid _boot_progress_panic_text')
+         definitions.append(f'-DPANIC_TEXT={text:#x}UL')
++    usb = symbols.get('_native_usb_debug_panic')
++    if usb is not None and text is not None:
++        definitions.append(f'-DUSB_PANIC={usb:#x}UL')
+     subprocess.run([clang, '--target=aarch64-none-elf', '-ffreestanding', '-fno-builtin', '-fno-stack-protector',
+                     '-mgeneral-regs-only', '-fno-pic', '-mcmodel=tiny', '-Oz', f'-DVINFO={VINFO_VA:#x}UL',
+                     *definitions, f'-I{font_dir}', '-c', source, '-o', obj], check=True)
+diff --git a/scripts/prepare-xnu-source.py b/scripts/prepare-xnu-source.py
+index 93a0341..472166b 100755
+--- a/scripts/prepare-xnu-source.py
++++ b/scripts/prepare-xnu-source.py
+@@ -96,10 +96,15 @@ def restore(entry, destination=DESTINATION, tag=TAG):
+     target = destination / name
+     if target.exists():
+         return None
+-    data = fetch(entry['download_url'])
++    # A failed run discards the work tree; keep verified blobs so a retry only downloads what is missing.
++    blob = CACHE.parent / 'blobs' / entry['sha']
++    data = blob.read_bytes() if blob.is_file() else fetch(entry['download_url'])
+     digest = hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
+     if digest != entry['sha']:
+         raise ValueError(f'Git blob hash mismatch: {entry["name"]}')
++    if not blob.is_file():
++        blob.parent.mkdir(parents=True, exist_ok=True)
++        blob.write_bytes(data)
+     target.parent.mkdir(parents=True, exist_ok=True)
+     target.write_bytes(data)
+     return {'name': name, 'source_tag': tag, 'git_blob': digest,
+diff --git a/scripts/unixnu/bootimg.py b/scripts/unixnu/bootimg.py
+index ed13356..9a346be 100644
+--- a/scripts/unixnu/bootimg.py
++++ b/scripts/unixnu/bootimg.py
+@@ -126,8 +126,6 @@ def build(ctx, uefi, fd, dtb, ramdisk=None, output=None):
+         # and leave the Android boot v4 ramdisk slot empty.
+         embedded = bool(image.get('embed_ramdisk_in_kernel'))
+         if embedded and ramdisk_path.stat().st_size:
+-            if image.get('header_version', 0) < 3:
+-                raise Error('embed_ramdisk_in_kernel requires boot header_version >= 3')
+             payload_bytes = ramdisk_path.read_bytes()
+             if payload_bytes[:8] != b'UNXNFAT1':
+                 raise Error('embed_ramdisk_in_kernel requires a UNXNFAT1 packed ramdisk')
+@@ -139,7 +137,8 @@ def build(ctx, uefi, fd, dtb, ramdisk=None, output=None):
+                 struct.pack_into('<Q', combined_buf, 0x10, len(combined_buf))
+             combined = bytes(combined_buf)
+             ramdisk_path = scratch / 'empty-ramdisk'
+-            ramdisk_path.write_bytes(b'')
++            # Headers before v3 keep a placeholder ramdisk; some ABLs reject an empty one.
++            ramdisk_path.write_bytes(bytes(4096) if image.get('header_version', 0) < 3 else b'')
+         # [bootimg.image] kernel_compression selects the kernel encoding. The
+         # default keeps the gzip convention; "none" writes the uncompressed
+         # BootShim and firmware blob, which is useful when a vendor ABL is
+diff --git a/scripts/unixnu/devicetree.py b/scripts/unixnu/devicetree.py
+index 758880e..b5e24a3 100644
+--- a/scripts/unixnu/devicetree.py
++++ b/scripts/unixnu/devicetree.py
+@@ -202,8 +202,9 @@ def arm_io_window(hardware):
+     return base, top - base
+ 
+ 
+-STRINGS = {'compatible', 'device_type', 'reg-names', 'interrupt-names', 'clock-names', 'method'}
+-U32 = {'phandle', 'linux,phandle', '#interrupt-cells', '#iommu-cells', '#clock-cells', 'clock-frequency', 'timebase-frequency', 'transport-encoding', 'transport-speed'}
++STRINGS = {'compatible', 'device_type', 'reg-names', 'interrupt-names', 'clock-names', 'method', 'native-adreno-reg-names'}
++U32 = {'phandle', 'linux,phandle', '#interrupt-cells', '#iommu-cells', '#clock-cells', 'clock-frequency', 'timebase-frequency', 'transport-encoding', 'transport-speed',
++       'native-ufs-stream-id', 'native-ufs-interrupt'}
+ U64 = {'redistributor-stride'}
+ FLAGS = {'interrupt-controller', 'dma-coherent'}
+ REFERENCES = {'interrupt-parent': None, 'iommus': '#iommu-cells', 'clocks': '#clock-cells'}
+@@ -250,6 +251,20 @@ def hardware_properties(entry, handles, base=0):
+             properties.append((key, struct.pack(f'<{len(cells)}I', *cells)))
+             if 'interrupt-parent' not in entry.properties:
+                 properties.append(('interrupt-parent', struct.pack('<I', handle)))
++        elif key == 'native-adreno-platform-reg':
++            cells = entry.cells(key)
++            if not cells or len(cells) % 4:
++                raise Error(f'{entry.name}: {key} requires physical u64 address/size pairs')
++            values = [number(cells[index:index + 2]) for index in range(0, len(cells), 2)]
++            properties.append((key, struct.pack(f'<{len(values)}Q', *values)))
++        elif key.startswith('native-adreno-'):
++            cells = entry.cells(key)
++            properties.append((key, struct.pack(f'<{len(cells)}I', *cells)))
++        elif key == 'native-ufs-smmu-reg':
++            cells = entry.cells(key)
++            if len(cells) != 4:
++                raise Error(f'{entry.name}: {key} requires a physical u64 address and u64 size')
++            properties.append((key, struct.pack('<QQ', number(cells[:2]), number(cells[2:]))))
+         elif key == 'reg':
+             pairs = [(physical(entry.parent, address, size) - base, size) for address, size in registers(entry)]
+             properties.append((key, b''.join(struct.pack('<QQ', *pair) for pair in pairs)))
+@@ -426,6 +441,12 @@ def generate(dtb, config, *, unique_chip_id=None, data=False, trust=False, addon
+             if kind not in (['E'], ['P']):
+                 raise Error(f'{entry.name}: unixnu,cluster-type must be "E" or "P"')
+             properties.append(('cluster-type', struct.pack('<I', ord(kind[0]))))
++        elif 'cluster-type' in entry.properties:
++            properties.append(('cluster-type', struct.pack('<I', entry.scalar('cluster-type'))))
++        # SM7325: MPIDR AFF1 numbers single cores, so XNU takes the scheduling cluster from these.
++        for key in ('die-cluster-id', 'cluster-core-id'):
++            if key in entry.properties:
++                properties.append((key, struct.pack('<I', entry.scalar(key))))
+         cpu_nodes.append(node(f'cpu{len(cpu_nodes)}', properties))
+     if not cpu_nodes:
+         raise Error('Hardware DTS requires an enabled boot CPU')
+diff --git a/scripts/unixnu/util.py b/scripts/unixnu/util.py
+index b376aa4..9312b58 100644
+--- a/scripts/unixnu/util.py
++++ b/scripts/unixnu/util.py
+@@ -95,7 +95,9 @@ def validate_clang_bin(directory):
+         match = re.search(r'\b(\d+\.\d+\.\d+)\b', output)
+         versions.append(match.group(1) if match else '')
+     majors = [value.split('.', 1)[0] if value else '' for value in versions]
+-    if not majors[0] or majors[0] != majors[1]:
++    # Without LTO the linker only reads COFF objects, so a board building with -fno-lto may opt out.
++    allow = os.environ.get('UNIXNU_ALLOW_LLVM_MISMATCH') == '1'
++    if not majors[0] or (majors[0] != majors[1] and not allow):
+         raise Error(f'CLANGPDB requires matching LLVM and LLD releases (clang {versions[0]}, LLD {versions[1]}); '
+                     'set CLANG_BIN to a directory containing matching clang, lld-link, llvm-lib and llvm-rc')
+     if versions[0] != versions[1]:
+diff --git a/scripts/xnu-panic-screen.c b/scripts/xnu-panic-screen.c
+index 23154da..60c64b6 100644
+--- a/scripts/xnu-panic-screen.c
++++ b/scripts/xnu-panic-screen.c
+@@ -204,7 +204,7 @@ static void format (struct ctx *g, const char *fmt, const u64 *args)
+   }
+ }
+ 
+-static void hex (struct ctx *g, const char *label, u64 v)
++__attribute__((unused)) static void hex (struct ctx *g, const char *label, u64 v)
+ {
+   text (g, label);
+   number (g, v, 16, 16, 1);
+@@ -269,12 +269,20 @@ __attribute__((noreturn, used, section(".text.b_main"))) void panic_screen_main
+   /* Resolved from this candidate's symbols by the patcher, never fixed addresses.
+    * Values are sampled at panic time and need not form an atomic VM snapshot. */
+   (void)MAX_MEM;
++#ifndef USB_PANIC   /* the padding has no room for both */
+   hex (&g, "\npages=0x", *(volatile const u32 *)PAGE_TOTAL);
+   hex (&g, "\nfree=0x", *(volatile const u32 *)PAGE_FREE);
++#endif
+   /* The raw argument slots are not dumped: the formatted message above already carries them (room for the PANIC_TEXT copy). */
+   mark[0] = 0xC0FFEE11u;
+   mark[1] = 0x5CEEDA7Au;
+   __asm__ volatile ("dsb sy");
++#ifdef USB_PANIC
++  /* NativeUsbDebug keeps the cable alive: the host reads the log and may send the phone back to fastboot. */
++  for (;;) {
++    ((void (*)(const char *, u64))USB_PANIC) ((const char *)PANIC_TEXT, 0);
++  }
++#endif
+   park ();
+ }
+ 

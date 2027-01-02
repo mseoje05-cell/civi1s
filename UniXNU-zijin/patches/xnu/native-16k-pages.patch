@@ -1,0 +1,27 @@
+XNU_ARM64_16K_PAGES=1: 16 KiB pages with a 39-bit range per TTBR, as the iPad this system is for (A10X) has them. The
+xnu-12377 series has the same option (arm64-bcm2837-16k-option.patch); this kernel's user range fits the sub-page L1.
+--- a/makedefs/MakeInc.def
++++ b/makedefs/MakeInc.def
+@@ -608,7 +608,8 @@
+ #
+ # Default SFLAGS
+ #
+-SFLAGS_GEN = -D__ASSEMBLER__ -DASSEMBLER $(OTHER_CFLAGS)
++SFLAGS_GEN = -D__ASSEMBLER__ -DASSEMBLER $(OTHER_CFLAGS) \
++	     $(filter -DXNU_ARM64_16K_PAGES=1,$(CFLAGS_EXTRA))
+ 
+ SFLAGS_RELEASE	=
+ SFLAGS_DEVELOPMENT	=
+--- a/pexpert/pexpert/arm64/BCM2837.h
++++ b/pexpert/pexpert/arm64/BCM2837.h
+@@ -20,6 +20,10 @@
+ #define __ARM_DEBUG__             7
+ #define __ARM64_PMAP_SUBPAGE_L1__ 1
+ 
++#if defined(XNU_ARM64_16K_PAGES) && XNU_ARM64_16K_PAGES
++#define __ARM_16K_PG__            1
++#endif
++
+ /* Explicit native ARMv8.1+ bring-up; the original A53 target has no PAN. */
+ #if defined(XNU_NATIVE_PAN) && XNU_NATIVE_PAN
+ #define __ARM_PAN_AVAILABLE__      1

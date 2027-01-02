@@ -1,0 +1,130 @@
+# Text fixups of the iPhone's 17.7 (21H16), written by ios17/tools/fixups.py: FILE,OFFSET,OLD,NEW
+# corecrypto checks its own code: the value of the code without pointer authentication
+dyld_shared_cache_arm64e.31,302d3a6,277139122f32a4837674abdda18b5d5e,eddaa85ae7cd4621b988354b3e015c2d
+dyld_shared_cache_arm64e.31,302d3b6,7f1c58cd383649a400a5f0a2b1240521,1b3514de1e30794a432ecb61f80e7936
+# QuartzCore copy_surface: the GPU copies
+dyld_shared_cache_arm64e.03,30a6054,08454139,28008052
+dyld_shared_cache_arm64e.03,30a6180,a8040037,1f2003d5
+# Spotlight: no Vision
+dyld_shared_cache_arm64e.43,2198014,fd7bbfa9,c0035fd6
+# objc_msgSend, objc_msgSendSuper2: a hit whose function still reads 0 is read again (the class pointer loaded anew, 9 words back)
+dyld_shared_cache_arm64e.01,77c44,4a0101ca4a0110ca2a0e1fd7,f1feffb420021fd61f2003d5
+dyld_shared_cache_arm64e.01,77edc,4a0101ca4a0110ca2a0e1fd7,f1feffb420021fd61f2003d5
+# AttentionAwareness: an initializer that waits in a circle at SpringBoard's start
+dyld_shared_cache_arm64e.17,237f24,e8ae1ed0,c0035fd6
+# PosterBoardServices
+dyld_shared_cache_arm64e.13,3ab35d0,44008052,24008052
+dyld_shared_cache_arm64e.13,3ab34d4,44008052,24008052
+# bzero without DC ZVA
+dyld_shared_cache_arm64e.31,2f7f3a0,000000ac,1a000014
+# CoreImage: no OpenGL
+dyld_shared_cache_arm64e.07,62764f0,20008052,00008052
+# CoreUI: the image as it is, no hue
+dyld_shared_cache_arm64e.11,5338830,eb2bb96de923016d,e00302aa9b766b14
+dyld_shared_cache_arm64e.11,533895c,ff0302d1eb2b016d,e00302aa50766b14
+dyld_shared_cache_arm64e.11,53311a8,a85c21d008d98fb9,00008052c0035fd6
+# RenderBox
+dyld_shared_cache_arm64e.35,4d8a4f8,4001899ac2fc1736e7ffff17,4001899ae8ffff17e7ffff17
+# QuartzCore: features of Apple's GPU left out
+dyld_shared_cache_arm64e.03,2f25190,f3942f9060421139c0010034,f3942f907f421139c0010034
+dyld_shared_cache_arm64e.03,2f251c8,e8079f1a68421139e80740f9,e8079f1a7f421139e80740f9
+dyld_shared_cache_arm64e.03,2e78b5c,489a2f9000810939e00313aa,489a2f901f810939e00313aa
+dyld_shared_cache_arm64e.03,2e78aec,289a2ff000413e39e00313aa,289a2ff01f413e39e00313aa
+dyld_shared_cache_arm64e.03,303b948,09002fb028013439fd7bc1a8,09002fb03f013439fd7bc1a8
+dyld_shared_cache_arm64e.03,303cc70,08002f9000813439fd7bc1a8,08002f901f813439fd7bc1a8
+dyld_shared_cache_arm64e.03,303cde8,2900805209c11b39c0035fd6,290080521fc11b39c0035fd6
+# the 24 MHz counter is 19.2 here
+dyld_shared_cache_arm64e.17,5dfb4c8,0000000060e37641,00000000804f7241
+dyld_shared_cache_arm64e.35,249f7b0,0000000060e37641,00000000804f7241
+dyld_shared_cache_arm64e.13,5f31b8,0000000060e37641,00000000804f7241
+dyld_shared_cache_arm64e.07,26d1380,0000000060e37641,00000000804f7241
+dyld_shared_cache_arm64e.37,4e8a6a8,0000000060e37641,00000000804f7241
+# CoreAudio: an IO context for a plug-in's device
+dyld_shared_cache_arm64e.17,5dac070,ff4301d1f44f03a9,20008052c0035fd6
+# QuartzCore's rates for a scroll's speed
+dyld_shared_cache_arm64e.03,30d34bc,0000a042,0000f042
+dyld_shared_cache_arm64e.03,30d34dc,0000a042,0000f042
+dyld_shared_cache_arm64e.03,30d34e0,00007043000070420000a04200007042,000070430000a0420000f0420000f042
+dyld_shared_cache_arm64e.03,30d34f0,00000000000040420000704200004042,000000000000a0420000f0420000f042
+# 120 Hz in UIKit, WebCore & WebKit. Promote DisplayLinks and CAAnimations only at requested/preferred rates >=60 Hz
+dyld_shared_cache_arm64e.03,2ec03d8,1f05007109c59f1a,1ff0007109b59f1a
+dyld_shared_cache_arm64e.03,2f142d4,7f2303d5fd7bbfa9,20008052c0035fd6
+dyld_shared_cache_arm64e.03,2f25fe4,28812739,3f812739
+dyld_shared_cache_arm64e.03,2f25ae8,28c12739,3fc12739
+dyld_shared_cache_arm64e.03,2e70c70,680e2fd0080545f91f0500b161070054,084ea8520001271e4020201e2a080054
+dyld_shared_cache_arm64e.03,2e4b948,a8003837,1f2003d5
+dyld_shared_cache_arm64e.03,3d308c8,a8000034,05000014
+dyld_shared_cache_arm64e.03,3a883b8,084ea852,085ea852
+dyld_shared_cache_arm64e.09,1b3f988,8a0128b6,0c000014
+dyld_shared_cache_arm64e.09,1b3f9d4,8a0128b6,0c000014
+dyld_shared_cache_arm64e.09,44529a8,f3c30039,ffc30039
+dyld_shared_cache_arm64e.09,439423c,60000036,03000014
+dyld_shared_cache_arm64e.09,444476c,20010037,1f2003d5
+# UIKit's own table of the same for an iPhone's scroll views: one row, 120, for every speed
+dyld_shared_cache_arm64e.33.dylddata,4abb40,00000000000040420000f04200004042,000000000000a0420000f0420000f042
+dyld_shared_cache_arm64e.33.dylddata,4abba0,00000000000040420000f04200004042,000000000000a0420000f0420000f042
+dyld_shared_cache_arm64e.33.dylddata,4abb94,05000000,01000000
+dyld_shared_cache_arm64e.33.dylddata,4abce4,05000000,01000000
+dyld_shared_cache_arm64e.33.dylddata,3da5928,04000000,01000000
+dyld_shared_cache_arm64e.33.dylddata,3da5938,05000000,01000000
+# UIKit: no news of dictation's availability: each made the keyboard ask twice more, twice as many every round, until the app's main thread did nothing else
+dyld_shared_cache_arm64e.03,3dba65c,7f2303d5,c0035fd6
+# CMCapture: the portrait camera shaders are not built in advance (there is no camera, and CoreImage has no kernel for them here: mediaserverd died of it)
+dyld_shared_cache_arm64e.13,20acc78,7f2303d5,c0035fd6
+# QuartzCore: surfaces 1/16 larger, for the block table and 256-byte row alignment of compressed framebuffers (1125x2436..1290x2796)
+dyld_shared_cache_arm64e.03,2f3bee0,e20317aa,e212578b
+# QuartzCore: windows of an app that opens or closes 30 times a second
+dyld_shared_cache_arm64e.03,2e001a8,29b740f9,4901a0d2
+dyld_shared_cache_arm64e.03,2e00204,35bf00f9,37bf00f9
+# QuartzCore: never a turned render target
+dyld_shared_cache_arm64e.03,2e64960,1f050071f3179f1a04000014,1f0500711300805204000014
+# QuartzCore: snapshots are finished, not flushed
+dyld_shared_cache_arm64e.03,2f06b2c,09ce40f9,09d240f9
+dyld_shared_cache_arm64e.03,2f5c840,09ce40f9,09d240f9
+# QuartzCore: an app with a Metal layer of its own is composed too (its layer alone on the display: later frames were refused, the picture stood still)
+dyld_shared_cache_arm64e.03,2f0e7a8,08156739,28008052
+# PaperBoardUI: the home screen's wallpaper stays one picture, not only while an app opens or closes (the default one is 18 layers as large as the screen, 5 ms of each frame); set anew when the lock screen comes or goes
+dyld_shared_cache_arm64e.19,4bd500,e20315aa5ff00294a83616b008f586b9,a83616b008f586b9966a68f8d60600f1
+dyld_shared_cache_arm64e.19,4bd510,886a68f81f0500f1e1000054,a2169f9a5bf00294f60000b5
+dyld_shared_cache_arm64e.19,4ba5d0,e4cc0294,64cd0294
+# SpringBoard: behind an app that opens or closes the home screen darkens, as with Reduce Transparency, and is not blurred anew in each frame
+dyld_shared_cache_arm64e.27,1591dc,1d086195,20008052
+# SpringBoard: no new try every second for CommCenter, which is not started (there is no modem driver)
+dyld_shared_cache_arm64e.27,1bb044,273f2d94,1f2003d5
+# ChronoCore: no replication of widgets to a Mac, as on an iPad (its icons are HEIC by tiles, which the encoder has not)
+dyld_shared_cache_arm64e.27,21064d0,f3179f1a,13008052
+# libGFXShared: OpenGL ES over Metal
+dyld_shared_cache_arm64e.35,2437d2c,112c2995fc0300aa,7c0123f09ce33d91
+# BluetoothAudio: no endless retry
+dyld_shared_cache_arm64e.41,26631e4,ff4302d1,c0035fd6
+# dyld: a saved launch index outlives a restart
+dyld_shared_cache_arm64e.13,4d61c0c,3f0119eb,3f0109eb
+# CMPhoto: rows of 64 bytes
+dyld_shared_cache_arm64e.13,6a5faa0,09028052,09088052
+# CMPhoto: no tiled HEVC encoder/decoder (Iris handles whole frames, not tiles; lets Photos/Wallpaper save and load HEIC)
+dyld_shared_cache_arm64e.13,6b26a04,7f2303d5fd7bbfa9,00008052c0035fd6
+dyld_shared_cache_arm64e.13,6a5ac94,7f2303d5ff0301d1,00008052c0035fd6
+# lockdownd
+lockdownd,2ecf0,61008052,61228052
+lockdownd,2ecfc,05008052,05718252
+lockdownd,2ef50,61008052,61228052
+lockdownd,2ef5c,05008052,05718252
+lockdownd,2f0d8,61008052,61228052
+lockdownd,2f0e4,05008052,05718252
+lockdownd,2f290,61008052,61228052
+lockdownd,2f29c,05008052,05718252
+# the virtual audio device: no motor
+VirtualAudio,15d554,2bdd0b94,00008052
+VirtualAudio,25ce90,dcde0794,00008052
+VirtualAudio,32c144,2fa20494,00008052
+VirtualAudio,32e64c,ed980494,00008052
+# Bluetooth audio plug-in
+BTAudioHALPlugin,3c6f0,ffc300d1f44f01a9,000080d2c0035fd6
+# VPN: no passcode check
+nehelper,1ba1c,a92d0094,00008052
+# SpaceAttribution: measure diskUsed on /var (Data volume) instead of / (separate System container)
+dyld_shared_cache_arm64e.51,56862b8,00bc2191,00801491
+# spaceattributiond: use CacheDelete _traverse_directory in getFolderSizeAtPath:options: (fast getattrlistbulk) and count only "/" in computeSizeOfSystemVolume:
+spaceattributiond,18500,370108361f2003d5008a1758e3030191,e00313aa010080d2ae5f0094e03f00f9
+spaceattributiond,18510,e20313aa93650094,e05f00f937000014
+spaceattributiond,9f44,9c070091,0b000014

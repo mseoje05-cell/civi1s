@@ -1,0 +1,90 @@
+--- a/osfmk/kern/sched_clutch.c
++++ b/osfmk/kern/sched_clutch.c
+@@ -3737,7 +3737,29 @@
+ 	if (sched_edge_pset_available(pset) == false) {
+ 		return UINT32_MAX;
+ 	}
+-	return (uint32_t)sched_get_pset_load_average(pset, sched_bucket);
++	uint32_t load = (uint32_t)sched_get_pset_load_average(pset, sched_bucket);
++#if defined(BCM2837)
++	/* An A78 cluster with an unreserved idle CPU or a lower-bucket thread to
++	 * preempt can take compositor or foreground work without spilling to A55. */
++	if (load && sched_bucket <= TH_BUCKET_SHARE_FG && pset->pset_type == CLUSTER_TYPE_P &&
++	    sched_edge_cluster_cumulative_count(&pset->pset_clutch_root, sched_bucket) == 0 &&
++	    rt_runq_count(pset) == 0) {
++		cpumap_t idle = pset->cpu_state_map[PROCESSOR_IDLE] & pset->recommended_bitmask &
++		    ~pset->pending_AST_URGENT_cpu_mask & ~pset->pending_AST_PREEMPT_cpu_mask;
++		if (idle != 0) {
++			return 0;
++		}
++		cpumap_t running = pset->cpu_state_map[PROCESSOR_RUNNING] & pset->recommended_bitmask &
++		    ~pset->pending_AST_URGENT_cpu_mask & ~pset->pending_AST_PREEMPT_cpu_mask & ~pset->realtime_map;
++		for (int cpu = bit_first(running); cpu >= 0; cpu = bit_next(running, cpu)) {
++			sched_bucket_t bucket = os_atomic_load(&pset->cpu_running_buckets[cpu], relaxed);
++			if (bucket > sched_bucket && bucket < TH_BUCKET_SCHED_MAX) {
++				return 0;
++			}
++		}
++	}
++#endif
++	return load;
+ }
+ 
+ /*
+@@ -3954,6 +3976,29 @@
+ 	} else {
+ 		/* Use the load metrics for highest runnable bucket since that would be stolen next */
+ 		int32_t candidate_load = sched_edge_cluster_load_metric(candidate_pset, (sched_bucket_t)highest_runnable_bucket);
++#if defined(BCM2837)
++		/* Keep a lone foreground wait on A78 instead of letting an idle A55
++		 * steal it to a 3x-slower core during a brief compositor burst.
++		 * Leave TH_BUCKET_FIXPRI free to spill when all A78 cores are busy. */
++		if (candidate_load > 0 && highest_runnable_bucket == TH_BUCKET_SHARE_FG &&
++		    idle_pset->pset_type == CLUSTER_TYPE_E && candidate_pset->pset_type == CLUSTER_TYPE_P) {
++			uint32_t p_queued = (uint32_t)sched_edge_cluster_cumulative_count(&candidate_pset->pset_clutch_root,
++			    TH_BUCKET_SHARE_FG) + (uint32_t)rt_runq_count(candidate_pset);
++			uint64_t peers = candidate_pset->native_psets[0];
++			for (int id = bit_first(peers); id >= 0; id = bit_next(peers, id)) {
++				if (pset_array[id]) {
++					if (sched_edge_cluster_load_metric(pset_array[id], TH_BUCKET_SHARE_FG) == 0) {
++						return false;
++					}
++					p_queued += (uint32_t)sched_edge_cluster_cumulative_count(&pset_array[id]->pset_clutch_root,
++					    TH_BUCKET_SHARE_FG) + (uint32_t)rt_runq_count(pset_array[id]);
++				}
++			}
++			if (p_queued < 2) {
++				return false;
++			}
++		}
++#endif
+ 		return candidate_load > 0;
+ 	}
+ }
+@@ -4201,6 +4246,26 @@
+ 	if (edge[cluster_id].sce_migration_allowed == false) {
+ 		return false;
+ 	}
++#if defined(BCM2837)
++	/* Keep a foreground UI thread on A78 during brief compositor bursts
++	 * instead of spilling immediately to 3x-slower A55; leave TH_BUCKET_FIXPRI
++	 * free to spill when all A78 cores are busy at >= FIXPRI. */
++	if (!shared_rsrc_thread && preferred_cluster_type == CLUSTER_TYPE_P &&
++	    dst_pset->pset_type == CLUSTER_TYPE_E && thread->th_sched_bucket == TH_BUCKET_SHARE_FG) {
++		uint32_t p_queued = (uint32_t)sched_edge_cluster_cumulative_count(&preferred_pset->pset_clutch_root,
++		    TH_BUCKET_SHARE_FG) + (uint32_t)rt_runq_count(preferred_pset);
++		uint64_t peers = preferred_pset->native_psets[0];
++		for (int id = bit_first(peers); id >= 0; id = bit_next(peers, id)) {
++			if (pset_array[id]) {
++				p_queued += (uint32_t)sched_edge_cluster_cumulative_count(&pset_array[id]->pset_clutch_root,
++				    TH_BUCKET_SHARE_FG) + (uint32_t)rt_runq_count(pset_array[id]);
++			}
++		}
++		if (p_queued < 2) {
++			return false;
++		}
++	}
++#endif
+ 	uint32_t dst_load = shared_rsrc_thread ? (uint32_t)sched_pset_cluster_shared_rsrc_load(dst_pset, shared_rsrc_type) : sched_edge_cluster_load_metric(dst_pset, thread->th_sched_bucket);
+ 	if (dst_load == 0) {
+ 		/* The candidate cluster is idle; select it immediately for execution */

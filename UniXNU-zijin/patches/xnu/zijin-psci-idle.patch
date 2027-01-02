@@ -1,0 +1,136 @@
+# zijin: the kernel's half of ArmCpu's idle power-down (boot-arg armcpu-psci-idle=1..4; 0 or none: WFI as before), after UniXNU's
+# fuxi-psci-idle.patch for xnu-12377. The hook variables are armcpu-optional-hooks.patch's.
+--- a/osfmk/arm64/cpu.c
++++ b/osfmk/arm64/cpu.c
+@@ -38,6 +38,7 @@
+ #include <kern/percpu.h>
+ #include <kern/thread.h>
+ #include <kern/timer_queue.h>
++#include <kern/timer_call.h>
+ #include <arm/cpu_data.h>
+ #include <arm/cpuid.h>
+ #include <arm/caches_internal.h>
+@@ -112,6 +113,50 @@
+ sheng_sched_has_active_gpu_render(void)
+ {
+ 	return false;
++}
++
++boolean_t (*zijin_boot_idle_enter_hook)(uint64_t next_deadline, uint64_t entry_pa, uint32_t idle_cpus) = NULL;
++void (*zijin_boot_idle_resume_hook)(void) = NULL;
++static uint64_t zijin_boot_reset_entry = 0;
++static boolean_t zijin_boot_poc_cleaned = FALSE;
++extern _Atomic uint32_t cpu_idle_count;
++extern volatile unsigned int mp_kdp_trap;
++
++/*
++ * zijin: the other half of ArmCpu's idle power-down (boot-arg armcpu-psci-idle), after UniXNU's fuxi-psci-idle.patch for xnu-12377.
++ * enter returns TRUE when it did the wait itself, FALSE for WFI as ever. A core that lost its power comes back through
++ * LowResetVectorBase -> resume_idle_cpu -> arm_init_idle_cpu -> cpu_idle_exit(TRUE), which sets the timer again and calls resume.
++ */
++static void
++zijin_clean_poc(const void *start, size_t length)
++{
++	uint64_t ctr;
++	__asm__ volatile ("mrs %0, ctr_el0" : "=r" (ctr));
++	uintptr_t line = (uintptr_t)4 << ((ctr >> 16) & 15);
++	uintptr_t end = (uintptr_t)start + length;
++	for (uintptr_t addr = (uintptr_t)start & ~(line - 1); addr < end; addr += line) {
++		__asm__ volatile ("dc cvac, %0" :: "r" (addr) : "memory");
++	}
++	__builtin_arm_dsb(DSB_SY);
++}
++
++/* A core about to lose its power gives its timers to the boot core, which never does. */
++static boolean_t
++zijin_idle_migrate_timers(void)
++{
++	cpu_data_t *cdp = getCpuDatap();
++	if (cdp == &BootCpuData || cdp->idle_timer_deadline != 0ULL || running_timers_deadline(current_processor()) != EndOfAllTime) {
++		return FALSE;
++	}
++	if (cdp->rtclock_timer.deadline == EndOfAllTime) {
++		return TRUE;
++	}
++	if (timer_queue_migrate(&cdp->rtclock_timer.queue, &BootCpuData.rtclock_timer.queue) > 0) {
++		cdp->rtclock_timer.deadline = EndOfAllTime;
++		setPop(EndOfAllTime);
++		return TRUE;
++	}
++	return FALSE;
+ }
+ extern void arm64_force_wfi_clock_gate(void);
+ #if defined(APPLETYPHOON)
+@@ -614,11 +659,41 @@
+ 		typhoon_prepare_for_wfi();
+ #endif
+ 		__builtin_arm_dsb(DSB_SY);
++		boolean_t idle_handled = FALSE;
++		if (arm64_platform_idle_enter_hook != NULL) {
++			boolean_t no_local_timer = (cpu_data_ptr != &BootCpuData && cpu_data_ptr->idle_timer_deadline == 0ULL &&
++			    cpu_data_ptr->rtclock_timer.deadline == EndOfAllTime && running_timers_deadline(processor) == EndOfAllTime);
++			idle_handled = arm64_platform_idle_enter_hook(cpu_data_ptr->cpu_id, no_local_timer, zijin_idle_migrate_timers);
++		}
++		if (!idle_handled && cpu_data_ptr == &BootCpuData && zijin_boot_idle_enter_hook != NULL && !mp_kdp_trap) {
++			if (!zijin_boot_poc_cleaned) {
++				zijin_clean_poc(&BootCpuData, sizeof(BootCpuData));
++				zijin_clean_poc(CpuDataEntries, sizeof(CpuDataEntries));
++				zijin_clean_poc(&cpu_ttep, sizeof(cpu_ttep));
++				zijin_clean_poc(&ResetHandlerData, sizeof(ResetHandlerData));
++				zijin_boot_poc_cleaned = TRUE;
++			}
++			uint64_t next_dl = cpu_data_ptr->rtcPop;
++			if (cpu_data_ptr->rtclock_timer.deadline < next_dl) {
++				next_dl = cpu_data_ptr->rtclock_timer.deadline;
++			}
++			uint64_t run_dl = running_timers_deadline(processor);
++			if (run_dl < next_dl) {
++				next_dl = run_dl;
++			}
++			if (cpu_data_ptr->idle_timer_deadline != 0ULL && cpu_data_ptr->idle_timer_deadline < next_dl) {
++				next_dl = cpu_data_ptr->idle_timer_deadline;
++			}
++			idle_handled = zijin_boot_idle_enter_hook(next_dl, zijin_boot_reset_entry,
++			    os_atomic_load(&cpu_idle_count, relaxed));
++		}
++		if (!idle_handled) {
+ #if HAS_RETENTION_STATE
+-		arm64_retention_wfi();
++			arm64_retention_wfi();
+ #else
+-		__builtin_arm_wfi();
++			__builtin_arm_wfi();
+ #endif
++		}
+ 
+ #if defined(APPLETYPHOON)
+ 		// <rdar://problem/15827409> CPU1 Stuck in WFIWT Because of MMU Prefetch
+@@ -670,6 +745,13 @@
+ 	/* Back from WFI, unlock OSLAR and EDLAR. */
+ 	if (from_reset) {
+ 		configure_coresight_registers(cpu_data_ptr);
++		ClearIdlePop(FALSE);
++		if (arm64_platform_idle_resume_hook != NULL) {
++			arm64_platform_idle_resume_hook(cpu_data_ptr->cpu_id);
++		}
++		if (cpu_data_ptr == &BootCpuData && zijin_boot_idle_resume_hook != NULL) {
++			zijin_boot_idle_resume_hook();
++		}
+ 	}
+ 
+ #if CONFIG_CPU_COUNTERS
+@@ -1280,6 +1362,14 @@
+ 	cpu_data_ptr->cpu_reset_handler = resume_idle_cpu_paddr;
+ #endif
+ 	clean_dcache((vm_offset_t)cpu_data_ptr, sizeof(cpu_data_t), FALSE);
++	if (cpu_data_ptr == &BootCpuData) {
++		zijin_boot_reset_entry = (uint64_t)ml_static_vtop((vm_offset_t)&LowResetVectorBase);
++	}
++	/* read by the reset path with the caches still off */
++	zijin_clean_poc(cpu_data_ptr, sizeof(cpu_data_t));
++	zijin_clean_poc(CpuDataEntries, sizeof(CpuDataEntries));
++	zijin_clean_poc(&cpu_ttep, sizeof(cpu_ttep));
++	zijin_clean_poc(&ResetHandlerData, sizeof(ResetHandlerData));
+ }
+ 
+ _Atomic uint32_t cpu_idle_count = 0;

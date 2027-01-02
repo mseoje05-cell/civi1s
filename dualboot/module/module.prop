@@ -1,0 +1,6 @@
+id=unixnu_dualboot
+name=启动 iOS 17
+version=1
+versionCode=2
+author=zijin
+description=仅适用 zijin 安卓 b 槽。用 install-boot.sh 写入日常镜像后，点「操作」启动一次 iOS 17，再重启返回安卓。

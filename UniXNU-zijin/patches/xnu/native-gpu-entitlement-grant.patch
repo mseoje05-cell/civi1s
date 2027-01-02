@@ -1,0 +1,78 @@
+--- a/iokit/Kernel/IOUserClient.cpp
++++ b/iokit/Kernel/IOUserClient.cpp
+@@ -4358,7 +4358,48 @@
+ 	}
+ 	return false;
+ }
++
++/*
++ * The native Metal accelerator accepts the signed Metal entitlement for its
++ * plugin connection and progress markers. Existing process grants retain
++ * their service-specific policy for system components.
++ */
++static bool
++native_sandbox_grant_open(IOService * service, task_t owning_task, uint32_t connect_type)
++{
++	if (native_sandbox_grant(service)) {
++		return true;
++	}
+ 
++	const OSMetaClass * meta = service->getMetaClass();
++	OSString * plugin = OSDynamicCast(OSString, service->getProperty("MetalPluginName"));
++	OSString * plugin_class = OSDynamicCast(OSString, service->getProperty("MetalPluginClassName"));
++	OSString * entitlement = OSDynamicCast(OSString, service->getProperty("NativeSandboxGrantEntitlement"));
++	OSNumber * native_type = OSDynamicCast(OSNumber, service->getProperty("NativeSandboxGrantConnectType"));
++	if (!meta || 0 != strcmp(meta->getClassName(), "AGXAccelerator")
++	    || !plugin || !plugin->isEqualTo("NativeAdrenoMetal")
++	    || !plugin_class || !plugin_class->isEqualTo("NativeAdrenoMetalDevice")
++	    || !entitlement || !entitlement->isEqualTo("com.apple.security.ts.opengl-or-metal")
++	    || !native_type || native_type->unsigned32BitValue() != 0x4147) {
++		return false;
++	}
++
++	const uint32_t connection_type = native_type->unsigned32BitValue();
++	const bool plugin_connection = connect_type == connection_type;
++	const bool progress_marker = (connect_type >> 16) == connection_type && (connect_type & 0xffff) != 0;
++	if (!plugin_connection && !progress_marker) {
++		return false;
++	}
++
++	/* Applications use the GPU as on Apple's devices, whose profiles name Apple's driver; of WebKit's processes only the GPU process does. */
++	char name[17] = {};
++	proc_selfname(name, sizeof(name));
++	if (0 != strncmp(name, "com.apple.WebKit", 16)) {
++		return true;
++	}
++	return IOTaskHasEntitlement(owning_task, entitlement->getCStringNoCopy()) || IOTaskHasEntitlement(owning_task, "com.apple.private.web-browser-engine.gpu");
++}
++
+ kern_return_t
+ is_io_service_open_extended(
+ 	io_object_t _service,
+@@ -4387,7 +4428,7 @@
+ 	}
+ 
+ #if CONFIG_MACF
+-	if (!native_sandbox_grant(service) && mac_iokit_check_open_service(kauth_cred_get(), service, connect_type) != 0) {
++	if (!native_sandbox_grant_open(service, owningTask, connect_type) && mac_iokit_check_open_service(kauth_cred_get(), service, connect_type) != 0) {
+ 		return kIOReturnNotPermitted;
+ 	}
+ #endif
+@@ -4547,7 +4588,7 @@
+ 			}
+ #if CONFIG_MACF
+ 			/* The service's grant (native_sandbox_grant) stands in for the sandbox's verdict on the render server's open. */
+-			else if (!native_sandbox_grant(service)
++			else if (!native_sandbox_grant_open(service, owningTask, connect_type)
+ 			    && 0 != mac_iokit_check_open(kauth_cred_get(), client, connect_type)) {
+ 				IOLog("IOUC %s failed MACF in process %s\n",
+ 				    client->getMetaClass()->getClassName(), creatorNameCStr);
+@@ -4556,7 +4597,7 @@
+ #endif
+ 
+ 			if ((kIOReturnSuccess == res)
+-			    && !native_sandbox_grant(service)
++			    && !native_sandbox_grant_open(service, owningTask, connect_type)
+ 			    && gIOUCFilterCallbacks
+ 			    && gIOUCFilterCallbacks->io_filter_resolver) {
+ 				io_filter_policy_t filterPolicy;

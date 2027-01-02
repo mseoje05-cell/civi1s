@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+#pragma once
+#include <IOKit/IOService.h>
+#include <libkern/libkern.h>
+
+struct OriginalLegacySwapRequest;
+struct OriginalLegacyFrameInfoSubscription;
+
+// OriginalLegacyFrameReport contains one 21H461 completion record. The original
+// sender consumes its frame ID and requested/actual presentation timestamps;
+// optional controller measurements remain zero when the platform lacks them.
+struct OriginalLegacyFrameReport {
+    unsigned char bytes[0xd8];
+
+    // QuartzCore supplies its begin_update timestamp through timestamp type 2.
+    // The original family stores it in continuous host ticks on the request.
+    static uint64_t compositionStartTime(const OriginalLegacySwapRequest *request) {
+        if (!request) {
+            return 0;
+        }
+
+        uint64_t value = 0;
+        const auto source = reinterpret_cast<const unsigned char *>(request);
+        memcpy(&value, source + 0x2e0, sizeof(value));
+
+        return value;
+    }
+
+    void setPresentation(const OriginalLegacySwapRequest *request, uint64_t time) {
+        const auto source = reinterpret_cast<const unsigned char *>(request);
+        bzero(bytes, sizeof(bytes));
+        memcpy(bytes, source + 0x2d8, sizeof(uint64_t));
+        memcpy(bytes + 0x08, source + 0x2d0, sizeof(uint64_t));
+        memcpy(bytes + 0x10, &time, sizeof(time));
+        memcpy(bytes + 0x30, source + 0x314, sizeof(uint32_t));
+        memcpy(bytes + 0x40, source + 0x32c, sizeof(uint32_t));
+    }
+
+    uint32_t frameID() const {
+        uint32_t value = 0;
+        memcpy(&value, bytes + 0x30, sizeof(value));
+        return value;
+    }
+
+    uint64_t issuedTime() const {
+        uint64_t value = 0;
+        memcpy(&value, bytes, sizeof(value));
+        return value;
+    }
+
+    uint64_t requestedPresentation() const {
+        uint64_t value = 0;
+        memcpy(&value, bytes + 0x08, sizeof(value));
+        return value;
+    }
+
+    uint64_t presentationTime() const {
+        uint64_t value = 0;
+        memcpy(&value, bytes + 0x10, sizeof(value));
+        return value;
+    }
+};
+
+// IOMobileFramebufferLegacy retains the original 21H461 object extent and slot
+// order. The builder fills its declarations from the original dispatch table.
+// NativeLegacyDisplay owns presentation and supplies completed frame reports;
+// the original family owns user clients, surface references, request queues,
+// subscriptions and completion delivery.
+class IOMobileFramebufferLegacy : public IOService {
+    OSDeclareAbstractStructors(IOMobileFramebufferLegacy)
+    unsigned char originalPrivate[0x18a0 - sizeof(IOService)];
+
+public:
+    bool requestedAndPowered() const {
+        uint32_t requested = 0;
+        uint32_t powered = 0;
+        const auto bytes = reinterpret_cast<const unsigned char *>(this);
+        memcpy(&requested, bytes + 0x16cc, sizeof(requested));
+        memcpy(&powered, bytes + 0x16d0, sizeof(powered));
+        return requested != 0 && powered != 0;
+    }
+
+    void installBootDimensions(uint32_t width, uint32_t height) {
+        auto bytes = reinterpret_cast<unsigned char *>(this);
+        memcpy(bytes + 5808, &width, sizeof(width));
+        memcpy(bytes + 5812, &height, sizeof(height));
+    }
+
+    const OriginalLegacySwapRequest *pendingSwapRequest() const {
+        const OriginalLegacySwapRequest *request = nullptr;
+        memcpy(&request, reinterpret_cast<const unsigned char *>(this) + 5480, sizeof(request));
+        return request;
+    }
+
+    OSObject *layerZeroFence(const OriginalLegacySwapRequest *request) const {
+        OSObject *fence = nullptr;
+        memcpy(&fence, reinterpret_cast<const unsigned char *>(request) + 0xa20, sizeof(fence));
+        return fence;
+    }
+
+    bool layerZeroFenceActive(const OriginalLegacySwapRequest *request) const {
+        OSObject *fence = layerZeroFence(request);
+        if (!fence) {
+            return true;
+        }
+
+        const auto bytes = reinterpret_cast<const unsigned char *>(fence);
+        uint8_t active = 0;
+        uint32_t completed = 0;
+        memcpy(&active, bytes + 0x53, sizeof(active));
+        memcpy(&completed, bytes + 0x4c, sizeof(completed));
+
+        return active != 0 && completed == 0;
+    }
+
+    // The DPU takes the request's existing IOSurfaceFence reference after the
+    // read fence becomes active. Its completion follows the scanout switch.
+    void transferLayerZeroFence(const OriginalLegacySwapRequest *request) {
+        OSObject *empty = nullptr;
+        auto bytes = const_cast<unsigned char *>(reinterpret_cast<const unsigned char *>(request));
+        memcpy(bytes + 0xa20, &empty, sizeof(empty));
+    }
+
+    // The pending queue transfers its head reference to the current-swap slot.
+    // completeCurrentSwap then releases that reference and wakes its waiters.
+    bool activateOnlyPendingSwap(const OriginalLegacySwapRequest *request) {
+        auto self = reinterpret_cast<unsigned char *>(this);
+        auto bytes = reinterpret_cast<const unsigned char *>(request);
+        const void *current = nullptr, *head = nullptr, *tail = nullptr;
+        const void *next = nullptr, *previous = nullptr;
+        memcpy(&current, self + 5472, 8);
+        memcpy(&head, self + 5480, 8);
+        memcpy(&tail, self + 5488, 8);
+        if (!request || current || head != request) {
+            return false;
+        }
+
+        memcpy(&next, bytes + 2960, 8);
+        memcpy(&previous, bytes + 2968, 8);
+        if (previous != self + 5480) {
+            return false;
+        }
+        if (next) {
+            const void *link = self + 5480;
+            auto nextBytes = const_cast<unsigned char *>(reinterpret_cast<const unsigned char *>(next));
+            memcpy(nextBytes + 2968, &link, 8);
+        } else if (tail != bytes + 2960) {
+            return false;
+        }
+
+        memcpy(self + 5472, &request, 8);
+        memcpy(self + 5480, &next, 8);
+        if (!next) {
+            const void *emptyTail = self + 5480;
+            memcpy(self + 5488, &emptyTail, 8);
+        }
+        return true;
+    }
+
+    void free() override;
+    bool init(OSDictionary *properties = nullptr) override;
+    IOReturn setProperties(OSObject *) override;
+    void systemWillShutdown(IOOptionBits) override;
+    IOService *probe(IOService *, SInt32 *) override;
+    bool start(IOService *) override;
+    void stop(IOService *) override;
+    IOWorkLoop *getWorkLoop() const override;
+    IOReturn newUserClient(task_t, void *, UInt32, IOUserClient **) override;
+    IOReturn setPowerState(unsigned long, IOService *) override;
+@VIRTUAL_METHODS@
+};
+static_assert(sizeof(IOMobileFramebufferLegacy) == 0x18a0, "Original Legacy instance extent");

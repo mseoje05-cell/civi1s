@@ -1,0 +1,13 @@
+diff --git a/soc.toml b/soc.toml
+index 21e4e18..6eae7f2 100644
+--- a/soc.toml
++++ b/soc.toml
+@@ -13,7 +13,7 @@ hardware_paths = [
+ ]
+ 
+ [components]
+-include = ["ArmDTPlatform", "ArmCpu", "NativeUfs"]
++include = ["ArmDTPlatform", "ArmCpu"]
+ 
+ [kernel]
+ config_fragments = ["arch:configs/common.config", "soc:configs/sm7325.config"]

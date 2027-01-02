@@ -1,0 +1,41 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -6082,18 +6082,12 @@
+ extern user32_addr_t commpage_text32_location;
+ extern user64_addr_t commpage_text64_location;
+ 
+-extern uuid_string_t bootsessionuuid_string;
++/* zijin: dyld keeps what it worked out at an application's first launch (PrebuiltLoaderSet, Library/Caches/com.apple.dyld in its container) and
++ * takes it again only with the same executable_boothash. Apple changes that with every boot, against a planted file; here it cost the first
++ * launch after each boot 7 s (Douyin, 1.5 s Bilibili), and with the kernel's uuid in it the same after each new build (QQ Music 4.3 s for 0.5).
++ * Now it is always the same; dyld itself checks the shared cache and the application's files. exe_boothash_salt=N has all of them made anew. */
++static const char exe_boothash_name[] = "zijin-1";
+ static TUNABLE(uint32_t, exe_boothash_salt, "exe_boothash_salt", 0);
+-
+-__startup_func
+-static void
+-exe_boothash_salt_generate(void)
+-{
+-	if (!PE_parse_boot_argn("exe_boothash_salt", NULL, 0)) {
+-		read_random(&exe_boothash_salt, sizeof(exe_boothash_salt));
+-	}
+-}
+-STARTUP(EARLY_BOOT, STARTUP_RANK_MIDDLE, exe_boothash_salt_generate);
+ 
+ 
+ #define MAIN_STACK_VALUES 4
+@@ -6309,12 +6303,12 @@
+ 		}
+ 		imgp->ip_applec++;
+ 
+-		/* hash together cd-hash and boot-session-uuid */
++		/* hash together cd-hash and a constant */
+ 		uint8_t sha_digest[SHA256_DIGEST_LENGTH];
+ 		SHA256_CTX sha_ctx;
+ 		SHA256_Init(&sha_ctx);
+ 		SHA256_Update(&sha_ctx, &exe_boothash_salt, sizeof(exe_boothash_salt));
+-		SHA256_Update(&sha_ctx, bootsessionuuid_string, sizeof(bootsessionuuid_string));
++		SHA256_Update(&sha_ctx, exe_boothash_name, sizeof(exe_boothash_name));
+ 		SHA256_Update(&sha_ctx, cdhash, sizeof(cdhash));
+ 		SHA256_Final(sha_digest, &sha_ctx);
+ 		char app_boot_string[strlen(APP_BOOT_SESSION_KEY) + 2 * SHA1_RESULTLEN + 1];

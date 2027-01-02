@@ -1,0 +1,1220 @@
+--- a/bsd/dev/arm/kern_machdep.c
++++ b/bsd/dev/arm/kern_machdep.c
+@@ -89,6 +89,14 @@
+ 				return 10;
+ 			case CPU_SUBTYPE_ARM64_ALL:
+ 				return 9;
++#if !HAS_APPLE_PAC
++			/*
++			 * No pointer authentication here: arm64e programs run with it left out (bsd/kern/ubc_subr.c rewrites
++			 * their code as it is paged in, osfmk/arm64/a64emu.c does the rest). After any arm64 slice.
++			 */
++			case CPU_SUBTYPE_ARM64E:
++				return grade_arm64e_binary(execfeatures) ? 8 : 0;
++#endif /* !HAS_APPLE_PAC */
+ 			}
+ 			break;
+ 
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -176,6 +176,7 @@
+ #include <machine/pal_routines.h>
+ 
+ #include <pexpert/pexpert.h>
++#include <pexpert/device_tree.h>
+ 
+ #if CONFIG_MEMORYSTATUS
+ #include <sys/kern_memorystatus.h>
+@@ -6099,10 +6100,8 @@
+ #define DYLD_FLAGS_KEY "dyld_flags="
+ #define SUBSYSTEM_ROOT_PATH_KEY "subsystem_root_path="
+ #define APP_BOOT_SESSION_KEY "executable_boothash="
+-#if __has_feature(ptrauth_calls)
+ #define PTRAUTH_DISABLED_FLAG "ptrauth_disabled=1"
+ #define DYLD_ARM64E_ABI_KEY "arm64e_abi="
+-#endif /* __has_feature(ptrauth_calls) */
+ #define MAIN_TH_PORT_KEY "th_port="
+ 
+ #define FSID_MAX_STRING "0x1234567890abcdef,0x1234567890abcdef"
+@@ -6151,14 +6150,16 @@
+ extern uint64_t dyld_flags;
+ #endif
+ 
+-#if __has_feature(ptrauth_calls)
++/* Without pointer authentication every arm64e program is one: dyld then takes arm64 libraries for it too. */
+ static inline bool
+ is_arm64e_running_as_arm64(const struct image_params *imgp)
+ {
+-	return (imgp->ip_origcpusubtype & ~CPU_SUBTYPE_MASK) == CPU_SUBTYPE_ARM64E &&
+-	       (imgp->ip_flags & IMGPF_NOJOP);
++	return (imgp->ip_origcpusubtype & ~CPU_SUBTYPE_MASK) == CPU_SUBTYPE_ARM64E
++#if __has_feature(ptrauth_calls)
++	       && (imgp->ip_flags & IMGPF_NOJOP)
++#endif
++	;
+ }
+-#endif /* __has_feature(ptrauth_calls) */
+ 
+ _Atomic uint64_t libmalloc_experiment_factors = 0;
+ 
+@@ -6352,7 +6353,6 @@
+ 
+ 		imgp->ip_applec++;
+ 	}
+-#if __has_feature(ptrauth_calls)
+ 	if (is_arm64e_running_as_arm64(imgp)) {
+ 		error = exec_add_user_string(imgp, CAST_USER_ADDR_T(PTRAUTH_DISABLED_FLAG), UIO_SYSSPACE, FALSE);
+ 		if (error) {
+@@ -6361,7 +6361,6 @@
+ 
+ 		imgp->ip_applec++;
+ 	}
+-#endif /* __has_feature(ptrauth_calls) */
+ 
+ 
+ #if __has_feature(ptrauth_calls) && defined(XNU_TARGET_OS_OSX)
+@@ -7062,7 +7061,16 @@
+ #ifndef XNU_OWNER_CACHE_VOLUME_UUID
+ #define XNU_OWNER_CACHE_VOLUME_UUID "8846FE78-2910-4297-AF97-D59BB6F8FC16"
+ #endif
+-	const char *volume = XNU_OWNER_CACHE_VOLUME_UUID;
++	const char *volume = XNU_OWNER_CACHE_VOLUME_UUID, *root_volume = "04769D26-2CA0-4825-B443-E2E5F88300F2";
++	DTEntry chosen;
++	void const *volumes;
++	unsigned int volumes_size;
++	if (SecureDTLookupEntry(NULL, "/chosen", &chosen) == kSuccess &&
++	    SecureDTGetProperty(chosen, "os-volumes", &volumes, &volumes_size) == kSuccess && volumes_size == 74 &&
++	    ((const char *)volumes)[36] == 0 && ((const char *)volumes)[73] == 0) {
++		root_volume = volumes;
++		volume = root_volume + 37;
++	}
+ #if defined(XNU_OWNER_UNION_SYSTEMOS) && XNU_OWNER_UNION_SYSTEMOS
+ #if !CONFIG_UNION_MOUNTS
+ #error The owner composition requires the original native union-mount implementation
+@@ -7167,7 +7175,7 @@
+ 	if (!root_recheck) error = EAUTH;
+ #if defined(XNU_OWNER_BOOT_MANIFEST) && XNU_OWNER_BOOT_MANIFEST
+ 	if (!error && cache_authorized && root_recheck &&
+-	    !native_owner_publish_boot_manifest(root_device, "04769D26-2CA0-4825-B443-E2E5F88300F2",
++	    !native_owner_publish_boot_manifest(root_device, root_volume,
+ 	        selected, volume)) error = EAUTH;
+ #endif
+ #if defined(XNU_OWNER_CACHE_STARTUP) && XNU_OWNER_CACHE_STARTUP
+--- a/bsd/kern/mach_loader.c
++++ b/bsd/kern/mach_loader.c
+@@ -49,6 +49,7 @@
+ #include <sys/fcntl.h>
+ #include <sys/file_internal.h>
+ #include <sys/ubc_internal.h>
++extern vm_size_t cs_arm64e_checkable(struct vnode *vp, memory_object_offset_t offset, vm_size_t size);
+ #include <sys/imgact.h>
+ #include <sys/codesign.h>
+ #include <sys/proc_uuid_policy.h>
+@@ -1332,11 +1333,17 @@
+ 					while (off < alloc_size && ret == LOAD_SUCCESS) {
+ 						tainted = CS_VALIDATE_TAINTED;
+ 
++						/* What is not checked here is when it is paged in. */
++						vm_size_t checkable = cs_arm64e_checkable(vp, file_offset + off, MIN(PAGE_SIZE, cmds_size));
++						if (checkable == 0) {
++							off += PAGE_SIZE;
++							continue;
++						}
+ 						valid = cs_validate_range(vp,
+ 						    NULL,
+ 						    file_offset + off,
+ 						    (const void *)((uintptr_t)addr + off),
+-						    MIN(PAGE_SIZE, cmds_size),
++						    checkable,
+ 						    &tainted);
+ 						if (!valid || (tainted & CS_VALIDATE_TAINTED)) {
+ 							if (cs_debug) {
+--- a/bsd/kern/ubc_subr.c
++++ b/bsd/kern/ubc_subr.c
+@@ -4654,6 +4654,10 @@
+ 	return 0;
+ }
+ 
++#if !HAS_APPLE_PAC
++static void cs_arm64e_sections(struct vnode *vp, struct cs_blob *blob);
++#endif
++
+ int
+ ubc_cs_blob_add(
+ 	struct vnode    *vp,
+@@ -4860,6 +4864,10 @@
+ 		goto out;
+ 	}
+ 
++#if !HAS_APPLE_PAC
++	cs_arm64e_sections(vp, &tmp_blob);
++#endif
++
+ 	/*
+ 	 * Parse and set the Team ID for this code signature. This only needs to
+ 	 * happen when the signature isn't marked as platform. Like above, this
+@@ -6215,6 +6223,317 @@
+ 	cs_text_fixup_parsed = cs_text_fixup_count;
+ }
+ STARTUP(EARLY_BOOT, STARTUP_RANK_MIDDLE, cs_text_fixup_init);
++
++/*
++ * arm64e programs on a core without pointer authentication (ARMv8.2). A pointer is never signed and never checked here, so each of
++ * the instructions for it has a plain one in its place. They are rewritten in a page of code when it is paged in, after it passed
++ * signature validation: the files, their signatures and their hashes stay as Apple made them. The code of a Mach-O is known from
++ * its sections (read when its signature is registered), that of the dyld shared cache from the table /chosen/arm64e-code, made
++ * from the cache by ios17/tools/ranges.py. What is not reached here (code made at run time) traps: osfmk/arm64/a64emu.c.
++ * The rewriting is that of HakiOS's pacstrip (MIT).
++ */
++#if !HAS_APPLE_PAC
++struct cs_arm64e_file {
++	const char      *name;
++	const uint32_t  *code;          /* pairs of first and end word, ascending */
++	uint32_t        count;          /* pairs */
++};
++#define CS_ARM64E_FILES 128
++static struct cs_arm64e_file cs_arm64e_files[CS_ARM64E_FILES];
++static uint32_t cs_arm64e_file_count;
++static uint8_t cs_arm64e_top[256];      /* the top bytes of the instructions below */
++uint32_t cs_arm64e_pages, cs_arm64e_words;
++
++static inline bool
++cs_arm64e_plain(uint32_t x, uint32_t *plain)
++{
++	uint32_t rn = (x >> 5) & 31, base = x & 0x3ff;
++
++	if ((x & 0xfffffbff) == 0xd65f0bff) {                                   /* RETAA, RETAB */
++		*plain = 0xd65f03c0;
++	} else if ((x & 0xfffff800) == 0xd71f0800 || (x & 0xfffff81f) == 0xd61f081f) {  /* BRAA, BRAB, BRAAZ, BRABZ */
++		*plain = 0xd61f0000 | rn << 5;
++	} else if ((x & 0xfffff800) == 0xd73f0800 || (x & 0xfffff81f) == 0xd63f081f) {  /* BLRAA, BLRAB, BLRAAZ, BLRABZ */
++		*plain = 0xd63f0000 | rn << 5;
++	} else if (((x & 0xffffc000) == 0xdac10000 && ((x & 0x2000) == 0 || rn == 31)) ||
++	    (x & 0xfffffbe0) == 0xdac143e0) {                                   /* PAC*, AUT*, XPACI, XPACD */
++		*plain = 0xd503201f;
++	} else if ((x & 0xffe0fc00) == 0x9ac03000) {                            /* PACGA: EOR */
++		*plain = 0xca000000 | (x & 0x001f03ff);
++	} else if ((x & 0xff200400) == 0xf8200400) {                            /* LDRAA, LDRAB */
++		int32_t offset = ((int32_t)(((x >> 12) & 0x1ff) | ((x >> 13) & 0x200)) << 22 >> 22) * 8;
++		if (x & 0x800) {                                                /* with writeback */
++			if (offset < -256 || offset > 255) {
++				return false;
++			}
++			*plain = 0xf8400c00 | ((uint32_t)offset & 0x1ff) << 12 | base;
++		} else if (offset >= 0) {
++			*plain = 0xf9400000 | (uint32_t)offset / 8 << 10 | base;
++		} else if (offset >= -256) {
++			*plain = 0xf8400000 | ((uint32_t)offset & 0x1ff) << 12 | base;
++		} else {
++			return false;
++		}
++	} else if ((x & 0x3f200c00) == 0x19000000 && (x & 0x001ff000) == 0 && (x & 0x00800000) == 0) {  /* LDAPUR, STLUR at offset 0 */
++		*plain = (x & 0xc0000000) | ((x & 0x00400000) ? 0x38bfc000 : 0x089ffc00) | base;
++	} else {
++		return false;
++	}
++	return true;
++}
++
++static uint32_t
++cs_arm64e_rewrite(uint32_t *word, uint32_t *end)
++{
++	uint32_t written = 0, plain;
++
++	for (; word < end; word++) {
++		if (cs_arm64e_top[*word >> 24] && cs_arm64e_plain(*word, &plain)) {
++			*word = plain;
++			written++;
++		}
++	}
++	return written;
++}
++
++/* /chosen/arm64e-code: a word of files, for each a name of 48 bytes and a word of pairs; then the pairs, file after file. */
++static void
++cs_arm64e_init(void)
++{
++	static const uint8_t top[] = { 0xd6, 0xd7, 0xda, 0x9a, 0xf8, 0x19, 0x59, 0x99, 0xd9 };
++	DTEntry chosen;
++	void const *table;
++	unsigned int size;
++
++	for (unsigned i = 0; i < sizeof(top); i++) {
++		cs_arm64e_top[top[i]] = 1;
++	}
++	if (SecureDTLookupEntry(NULL, "/chosen", &chosen) != kSuccess ||
++	    SecureDTGetProperty(chosen, "arm64e-code", &table, &size) != kSuccess || size < 4) {
++		return;
++	}
++	const uint8_t *at = table, *end = at + size;
++	uint32_t files = *(const uint32_t *)table;
++	if (files > CS_ARM64E_FILES || 4 + files * 52ULL > size) {
++		printf("arm64e-code: %u files in %u bytes, ignored\n", files, size);
++		return;
++	}
++	const uint32_t *code = (const uint32_t *)(at + 4 + files * 52);
++	for (uint32_t i = 0; i < files; i++) {
++		const uint8_t *file = at + 4 + i * 52;
++		uint32_t count = *(const uint32_t *)(file + 48);
++		if (file[47] != 0 || count > (uint32_t)(end - (const uint8_t *)code) / 8) {
++			printf("arm64e-code: file %u malformed, the rest ignored\n", i);
++			return;
++		}
++		cs_arm64e_files[i] = (struct cs_arm64e_file){ (const char *)file, code, count };
++		cs_arm64e_file_count = i + 1;
++		code += 2 * count;
++	}
++	printf("arm64e-code: %u files, %u bytes\n", files, size);
++}
++STARTUP(EARLY_BOOT, STARTUP_RANK_MIDDLE, cs_arm64e_init);
++
++/* The code sections of the Mach-O at blob's base in vp, if it is arm64e. In the context of the process that registers the signature. */
++static void
++cs_arm64e_sections(struct vnode *vp, struct cs_blob *blob)
++{
++	const uint32_t most = 32768;
++	uint8_t *header = kalloc_data(most, Z_WAITOK);
++	int left = 0;
++
++	if (header == NULL) {
++		return;
++	}
++	if (vn_rdwr(UIO_READ, vp, (caddr_t)header, (int)most, blob->csb_base_offset, UIO_SYSSPACE, 0,
++	    vfs_context_ucred(vfs_context_kernel()), &left, current_proc()) != 0 || left < 0 || most - (uint32_t)left < sizeof(struct mach_header_64)) {
++		goto out;
++	}
++	uint32_t have = most - (uint32_t)left;
++	const struct mach_header_64 *mh = (const void *)header;
++	if (mh->magic != MH_MAGIC_64 || mh->cputype != CPU_TYPE_ARM64 || (mh->cpusubtype & ~CPU_SUBTYPE_MASK) != CPU_SUBTYPE_ARM64E) {
++		goto out;
++	}
++	uint32_t at = sizeof(*mh), n = 0;
++	for (uint32_t i = 0; i < mh->ncmds && at + sizeof(struct load_command) <= have; i++) {
++		const struct load_command *lc = (const void *)(header + at);
++		if (lc->cmdsize < sizeof(*lc) || lc->cmdsize > have - at) {
++			printf("arm64e: the load commands of %s do not fit in %u bytes\n", vp->v_name ?: "?", most);
++			break;
++		}
++		if (lc->cmd == LC_SEGMENT_64 && lc->cmdsize >= sizeof(struct segment_command_64)) {
++			const struct segment_command_64 *segment = (const void *)lc;
++			const struct section_64 *section = (const void *)(segment + 1);
++			for (uint32_t j = 0; j < segment->nsects && (const uint8_t *)(section + 1) <= header + at + lc->cmdsize; j++, section++) {
++				if ((section->flags & (S_ATTR_PURE_INSTRUCTIONS | S_ATTR_SOME_INSTRUCTIONS)) == 0 || section->size == 0) {
++					continue;
++				}
++				uint64_t start = ((uint64_t)blob->csb_base_offset + section->offset) & ~3ULL, end = start + section->size;
++				if (n > 0 && start >= blob->csb_arm64e_code[n - 1].start &&
++				    start <= blob->csb_arm64e_code[n - 1].end + 64) {
++					blob->csb_arm64e_code[n - 1].end = MAX(end, blob->csb_arm64e_code[n - 1].end);
++				} else if (n < CS_ARM64E_CODE_MAX) {
++					blob->csb_arm64e_code[n++] = (struct cs_arm64e_code){ start, end };
++				} else {
++					printf("arm64e: %s has more than %u separated code sections; leaving tail to trap emulation\n",
++					    vp->v_name ?: "?", CS_ARM64E_CODE_MAX);
++					break;
++				}
++			}
++		}
++		at += lc->cmdsize;
++	}
++	blob->csb_arm64e_count = n;
++out:
++	kfree_data(header, most);
++}
++
++/* Rewrites the arm64e code in this validated page of vp; kva is a writable kernel address of it. The number of words changed. */
++uint32_t
++cs_arm64e_page(struct vnode *vp, memory_object_offset_t page_offset, void *kva)
++{
++	uint32_t written = 0, *page = kva;
++	uint64_t page_end = page_offset + PAGE_SIZE;
++
++	if (vp == NULLVP) {
++		return 0;
++	}
++	for (const struct cs_blob *blob = ubc_get_cs_blobs(vp); blob != NULL; blob = blob->csb_next) {
++		for (uint32_t i = 0; i < blob->csb_arm64e_count; i++) {
++			uint64_t start = MAX(blob->csb_arm64e_code[i].start, page_offset), end = MIN(blob->csb_arm64e_code[i].end, page_end);
++			if (start < end) {
++				written += cs_arm64e_rewrite(page + (start - page_offset) / 4, page + (end - page_offset) / 4);
++			}
++		}
++	}
++	const char *name = vp->v_name;
++	if (cs_arm64e_file_count != 0 && name != NULL && strncmp(name, "dyld_shared_cache", 17) == 0) {
++		for (uint32_t i = 0; i < cs_arm64e_file_count; i++) {
++			const struct cs_arm64e_file *f = &cs_arm64e_files[i];
++			if (strcmp(name, f->name) != 0) {
++				continue;
++			}
++			uint32_t first = (uint32_t)(page_offset / 4), last = (uint32_t)(page_end / 4), low = 0, high = f->count;
++			while (low < high) {                    /* the first pair that ends in this page or after it */
++				uint32_t middle = (low + high) / 2;
++				if (f->code[2 * middle + 1] <= first) {
++					low = middle + 1;
++				} else {
++					high = middle;
++				}
++			}
++			for (; low < f->count && f->code[2 * low] < last; low++) {
++				uint32_t start = MAX(f->code[2 * low], first), end = MIN(f->code[2 * low + 1], last);
++				written += cs_arm64e_rewrite(page + (start - first), page + (end - first));
++			}
++			break;
++		}
++	}
++	if (written != 0) {
++		os_atomic_inc(&cs_arm64e_pages, relaxed);
++		os_atomic_add(&cs_arm64e_words, written, relaxed);
++	}
++	return written;
++}
++/*
++ * How much of size bytes at offset can still be checked against the signature: the code in it may have been rewritten since
++ * it was paged in. exec checks the pages of the load commands each time a program starts, and the code often begins in the last.
++ */
++vm_size_t
++cs_arm64e_checkable(struct vnode *vp, memory_object_offset_t offset, vm_size_t size)
++{
++	for (const struct cs_blob *blob = ubc_get_cs_blobs(vp); blob != NULL; blob = blob->csb_next) {
++		for (uint32_t i = 0; i < blob->csb_arm64e_count; i++) {
++			const struct cs_arm64e_code *code = &blob->csb_arm64e_code[i];
++			uint64_t hashed = 1ULL << blob->csb_hash_pageshift, end = offset + ((size + hashed - 1) & ~(hashed - 1));
++			if (code->start < end && code->end > offset) {
++				uint64_t good = code->start & ~(hashed - 1);
++				size = good > offset ? MIN(size, (vm_size_t)(good - offset)) : 0;
++			}
++		}
++	}
++	uint64_t fixup_hashed = 4096;
++	const struct cs_blob *first_blob = ubc_get_cs_blobs(vp);
++	if (first_blob != NULL) {
++		fixup_hashed = 1ULL << first_blob->csb_hash_pageshift;
++	}
++	for (uint32_t i = 0; i < cs_text_fixup_count && vp != NULLVP && vp->v_name != NULL; i++) {
++		const struct cs_text_fixup *f = &cs_text_fixups[i];
++		uint64_t end = offset + ((size + fixup_hashed - 1) & ~(fixup_hashed - 1));
++		if (strcmp(vp->v_name, f->name) == 0 && f->offset < end && f->offset + f->length > offset) {
++			uint64_t good = f->offset & ~(fixup_hashed - 1);
++			size = good > offset ? MIN(size, (vm_size_t)(good - offset)) : 0;
++		}
++	}
++	return size;
++}
++#else
++uint32_t
++cs_arm64e_page(__unused struct vnode *vp, __unused memory_object_offset_t page_offset, __unused void *kva)
++{
++	return 0;
++}
++
++vm_size_t
++cs_arm64e_checkable(__unused struct vnode *vp, __unused memory_object_offset_t offset, vm_size_t size)
++{
++	return size;
++}
++#endif /* !HAS_APPLE_PAC */
++
++/*
++ * True if this signed text page may have been modified in-place by cs_arm64e_page() or cs_text_fixup_page()
++ * after passing its initial CDHash validation on page-in. revalidate_text_page() must skip CDHash re-hashing
++ * for such pages so a dying process does not falsely mark a kernel-rewritten shared code page as corrupted.
++ */
++bool
++cs_page_was_rewritten(struct vnode *vp, memory_object_offset_t page_offset)
++{
++	uint64_t page_end = page_offset + PAGE_SIZE;
++
++	if (vp == NULLVP) {
++		return false;
++	}
++#if !HAS_APPLE_PAC
++	for (const struct cs_blob *blob = ubc_get_cs_blobs(vp); blob != NULL; blob = blob->csb_next) {
++		for (uint32_t i = 0; i < blob->csb_arm64e_count; i++) {
++			if (blob->csb_arm64e_code[i].start < page_end && blob->csb_arm64e_code[i].end > page_offset) {
++				return true;
++			}
++		}
++	}
++	const char *name = vp->v_name;
++	if (cs_arm64e_file_count != 0 && name != NULL && strncmp(name, "dyld_shared_cache", 17) == 0) {
++		for (uint32_t i = 0; i < cs_arm64e_file_count; i++) {
++			const struct cs_arm64e_file *f = &cs_arm64e_files[i];
++			if (strcmp(name, f->name) != 0) {
++				continue;
++			}
++			uint32_t first = (uint32_t)(page_offset / 4), last = (uint32_t)(page_end / 4), low = 0, high = f->count;
++			while (low < high) {
++				uint32_t middle = (low + high) / 2;
++				if (f->code[2 * middle + 1] <= first) {
++					low = middle + 1;
++				} else {
++					high = middle;
++				}
++			}
++			if (low < f->count && f->code[2 * low] < last) {
++				return true;
++			}
++			break;
++		}
++	}
++#endif /* !HAS_APPLE_PAC */
++	for (uint32_t i = 0; i < cs_text_fixup_count; i++) {
++		const struct cs_text_fixup *f = &cs_text_fixups[i];
++		if (f->offset >= page_offset && f->offset + f->length <= page_end &&
++		    vp->v_name != NULL && strcmp(vp->v_name, f->name) == 0) {
++			return true;
++		}
++	}
++	return false;
++}
+ 
+ /*
+  * Applies the fixups that fall in this validated page of vp. kva is a writable kernel address of the page. Returns the
+--- a/bsd/sys/ubc_internal.h
++++ b/bsd/sys/ubc_internal.h
+@@ -165,6 +165,13 @@
+ 	const uint8_t   *csb_native4k_hashes;
+ 	vm_size_t       csb_native4k_hashes_size;
+ 	vm_size_t       csb_native4k_hash_count;
++
++	/* The code of an arm64e Mach-O, offsets in the file: rewritten as it is paged in on a core without pointer authentication. */
++#define CS_ARM64E_CODE_MAX 32
++	uint32_t        csb_arm64e_count;
++	struct cs_arm64e_code {
++		uint64_t        start, end;
++	} csb_arm64e_code[CS_ARM64E_CODE_MAX];
+ };
+ 
+ /*
+--- /dev/null
++++ b/osfmk/arm64/a64emu.c
+@@ -0,0 +1,397 @@
++/*
++ * From HakiOS (arch/arm64/kernel/a64emu.c, APSL-2.0).
++ *
++ * The instructions of arm64e user code that a Cortex-A78/A55 (ARMv8.2) does not have, done
++ * here when one of them traps (undefined instruction from EL0).
++ *
++ * An iPhone's user space is arm64e only. bsd/kern/ubc_subr.c (cs_arm64e_page) rewrites the code of the dyld
++ * shared cache and of programs as it is paged in, so that pointer authentication is the identity: a
++ * signature is never made and never checked (RETAB -> RET, BLRAA -> BLR, PACIA/AUTIA -> NOP,
++ * PACGA -> EOR, ...). What it could not rewrite, or does not know about (code outside the sections
++ * it knows, code generated at run time), arrives here, and gets the same meaning:
++ *
++ *   RETAA/RETAB                        return through x30
++ *   BRAA/BRAB/BRAAZ/BRABZ              branch to Xn
++ *   BLRAA/BLRAB/BLRAAZ/BLRABZ          call Xn
++ *   PAC* / AUT* (register forms), XPACI/XPACD    nothing (the pointer stays as it is)
++ *   PACGA Xd, Xn, Xm                   Xd = Xn ^ Xm (register 31 the zero register, as pacstrip's EOR)
++ *   LDRAA/LDRAB                        LDR of 64 bits, with the pre-index writeback
++ *   LDAPUR, LDAPURS, STLUR (RCPC2)     the access, with a barrier for the acquire or release order
++ *   FJCVTZS (JSCVT)                    JavaScript's double -> int32, Z when exact
++ *   SB                                 nothing (the exception return is a context synchronization)
++ *
++ * Anything else stays an undefined instruction (EXC_BAD_INSTRUCTION), as before. The first few
++ * emulations of each kind are logged with the process and the address.
++ */
++#include <mach/mach_types.h>
++#include <mach/arm/thread_status.h>
++#include <kern/task.h>
++#include <kern/misc_protos.h>
++#include <arm64/proc_reg.h>
++#include <machine/atomic.h>
++#include <vm/pmap.h>
++#include <vm/vm_map.h>
++#include <vm/vm_object.h>
++#include <vm/vm_page.h>
++#include <vm/vm_compressor_pager.h>
++
++bool a64emu(arm_context_t *context);
++
++enum {
++	EMU_RET, EMU_BR, EMU_BLR, EMU_PAC, EMU_PACGA, EMU_LDRA, EMU_RCPC2, EMU_FJCVTZS, EMU_SB, EMU_KINDS
++};
++static const char *const emu_names[EMU_KINDS] = {
++	"RETAA/RETAB", "BRAA*", "BLRAA*", "PAC/AUT", "PACGA", "LDRAA/LDRAB", "LDAPUR/STLUR", "FJCVTZS", "SB"
++};
++static uint64_t emu_count[EMU_KINDS];
++
++static uint64_t
++xreg(arm_saved_state_t *ss, unsigned n, bool sp)
++{
++	if (n == 31) {
++		return sp ? get_saved_state_sp(ss) : 0;
++	}
++	return get_saved_state_reg(ss, n);
++}
++
++static void
++set_xreg(arm_saved_state_t *ss, unsigned n, uint64_t value, bool sp)
++{
++	if (n == 31) {
++		if (sp) {
++			set_saved_state_sp(ss, value);
++		}
++		return;
++	}
++	set_saved_state_reg(ss, n, value);
++}
++
++/*
++ * The emulated loads and stores. An access of 2, 4 or 8 bytes at an address that is a multiple of its size is one
++ * access, as the instruction's own would be: copyin() and copyout() go a byte at a time under 16 bytes, and another
++ * thread would see, or make, a value half old and half new -- a pointer or a counter of a lock-free structure torn.
++ * (Anything unaligned is a plain copy.)
++ */
++static int
++user_load(user_addr_t address, uint64_t *value, unsigned size)
++{
++	uint32_t word;
++	uint16_t half;
++	int error;
++
++	if (size == 8 && (address & 7) == 0) {
++		return copyin_atomic64(address, value);
++	}
++	if (size == 4 && (address & 3) == 0) {
++		error = copyin_atomic32(address, &word);
++		if (error == 0) {
++			*value = word;
++		}
++		return error;
++	}
++	if (size == 2 && (address & 1) == 0) {
++		error = copyin_atomic16(address, &half);
++		if (error == 0) {
++			*value = half;
++		}
++		return error;
++	}
++	return copyin(address, value, size);
++}
++
++static int
++user_store(user_addr_t address, uint64_t value, unsigned size)
++{
++	if (size == 8 && (address & 7) == 0) {
++		return copyout_atomic64(value, address);
++	}
++	if (size == 4 && (address & 3) == 0) {
++		return copyout_atomic32((uint32_t)value, address);
++	}
++	if (size == 2 && (address & 1) == 0) {
++		return copyout_atomic16((uint16_t)value, address);
++	}
++	return copyout(&value, address, size);
++}
++
++/* JavaScript's ToInt32 of a double, as FJCVTZS: the result modulo 2^32, and whether it was exact */
++static uint32_t
++js_int32(uint64_t bits, bool *exact)
++{
++	bool negative = (bits >> 63) != 0;
++	int exponent = (int)((bits >> 52) & 0x7ff);
++	uint64_t fraction = bits & ((1ULL << 52) - 1);
++	uint64_t mantissa = fraction | (1ULL << 52), integer;
++	uint32_t result;
++	bool inexact, overflow;
++
++	if (exponent == 0x7ff) {                        /* infinity, NaN */
++		*exact = false;
++		return 0;
++	}
++	if (exponent == 0) {                            /* zero, subnormal */
++		*exact = fraction == 0 && !negative;    /* (-0 is not exact) */
++		return 0;
++	}
++	int shift = exponent - 1075;
++	if (shift >= 0) {                               /* |value| >= 2^52: an integer, out of range */
++		result = shift < 32 ? (uint32_t)(mantissa << shift) : 0;
++		*exact = false;
++		return negative ? (uint32_t)-result : result;
++	}
++	if (-shift >= 64) {
++		integer = 0;
++		inexact = true;
++	} else {
++		integer = mantissa >> -shift;
++		inexact = (mantissa & ((1ULL << -shift) - 1)) != 0;
++	}
++	overflow = integer > (negative ? 0x80000000ULL : 0x7fffffffULL);
++	result = (uint32_t)integer;
++	*exact = !inexact && !overflow && !(negative && integer == 0);
++	return negative ? (uint32_t)-result : result;
++}
++
++static bool
++emulate(arm_context_t *context, uint32_t instr, unsigned *kind)
++{
++	arm_saved_state_t *ss = &context->ss;
++	uint64_t pc = get_saved_state_pc(ss);
++	unsigned rd = instr & 31, rn = (instr >> 5) & 31, rm = (instr >> 16) & 31;
++
++	if ((instr & 0xfffffbffU) == 0xd65f0bffU) {                     /* RETAA, RETAB */
++		*kind = EMU_RET;
++		set_saved_state_pc(ss, get_saved_state_reg(ss, 30));
++		return true;
++	}
++	if ((instr & 0xfffff800U) == 0xd71f0800U || (instr & 0xfffff81fU) == 0xd61f081fU) {     /* BRAA/BRAB, BRAAZ/BRABZ */
++		*kind = EMU_BR;
++		set_saved_state_pc(ss, xreg(ss, rn, false));
++		return true;
++	}
++	if ((instr & 0xfffff800U) == 0xd73f0800U || (instr & 0xfffff81fU) == 0xd63f081fU) {     /* BLRAA/BLRAB, BLRAAZ/BLRABZ */
++		uint64_t target = xreg(ss, rn, false);
++
++		*kind = EMU_BLR;
++		set_saved_state_lr(ss, pc + 4);
++		set_saved_state_pc(ss, target);
++		return true;
++	}
++	/* (PACIZA..AUTDZB, opcode 8 to 15, only with Rn 31: with another register they are unallocated, as pacstrip has them) */
++	if (((instr & 0xffffc000U) == 0xdac10000U && ((instr & (1U << 13)) == 0 || rn == 31)) ||
++	    (instr & 0xfffffbe0U) == 0xdac143e0U) {                     /* PAC*, AUT*, XPACI/XPACD */
++		*kind = EMU_PAC;
++		set_saved_state_pc(ss, pc + 4);
++		return true;
++	}
++	if ((instr & 0xffe0fc00U) == 0x9ac03000U) {                     /* PACGA */
++		*kind = EMU_PACGA;
++		set_xreg(ss, rd, xreg(ss, rn, false) ^ xreg(ss, rm, false), false);
++		set_saved_state_pc(ss, pc + 4);
++		return true;
++	}
++	if ((instr & 0xff200400U) == 0xf8200400U) {                     /* LDRAA, LDRAB */
++		int64_t offset = (int64_t)((uint64_t)(((instr >> 12) & 0x1ff) | ((instr >> 13) & 0x200)) << 54) >> 51;
++		uint64_t address = xreg(ss, rn, true) + (uint64_t)offset, value;
++
++		*kind = EMU_LDRA;
++		if (user_load((user_addr_t)address, &value, sizeof(value)) != 0) {
++			return false;                   /* (a bad address: the undefined instruction stands) */
++		}
++		if (instr & (1U << 11)) {
++			set_xreg(ss, rn, address, true);
++		}
++		set_xreg(ss, rd, value, false);
++		set_saved_state_pc(ss, pc + 4);
++		return true;
++	}
++	if ((instr & 0x3f200c00U) == 0x19000000U) {                     /* LDAPUR*, STLUR* */
++		unsigned size = 1U << (instr >> 30), opc = (instr >> 22) & 3;
++		int64_t offset = (int64_t)((uint64_t)((instr >> 12) & 0x1ff) << 55) >> 55;
++		uint64_t address = xreg(ss, rn, true) + (uint64_t)offset, value = 0;
++
++		*kind = EMU_RCPC2;
++		if (opc == 0) {                                         /* STLUR: release, then the store */
++			value = xreg(ss, rd, false);
++			__builtin_arm_dmb(0xb);                         /* DMB ISH */
++			if (user_store((user_addr_t)address, value, size) != 0) {
++				return false;
++			}
++		} else {
++			if ((size == 8 && opc != 1) || (size == 4 && opc == 3)) {
++				return false;                           /* (unallocated) */
++			}
++			if (user_load((user_addr_t)address, &value, size) != 0) {
++				return false;
++			}
++			__builtin_arm_dmb(0x9);                         /* DMB ISHLD: acquire */
++			if (opc >= 2 && size < 8) {                     /* LDAPURS*: sign-extended */
++				unsigned bits = size * 8;
++
++				value = (uint64_t)((int64_t)(value << (64 - bits)) >> (64 - bits));
++				if (opc == 3) {
++					value &= 0xffffffffULL;         /* (to a W register) */
++				}
++			}
++			set_xreg(ss, rd, value, false);
++		}
++		set_saved_state_pc(ss, pc + 4);
++		return true;
++	}
++	if ((instr & 0xfffffc00U) == 0x1e7e0000U) {                     /* FJCVTZS Wd, Dn */
++		uint64_t bits;
++		bool exact;
++		uint32_t result;
++
++		*kind = EMU_FJCVTZS;
++		__builtin_memcpy(&bits, &context->ns.ns_64.v.q[rn], sizeof(bits));
++		result = js_int32(bits, &exact);
++		set_xreg(ss, rd, result, false);
++		set_saved_state_cpsr(ss, (get_saved_state_cpsr(ss) & ~0xf0000000U) | (exact ? 0x40000000U : 0));
++		set_saved_state_pc(ss, pc + 4);
++		return true;
++	}
++	if (instr == 0xd50330ffU) {                                     /* SB */
++		*kind = EMU_SB;
++		set_saved_state_pc(ss, pc + 4);
++		return true;
++	}
++	return false;
++}
++
++/* What an instruction of code made at run time becomes: the same without a signature. 0: it stays. */
++static uint32_t
++plain_form(uint32_t instr, unsigned kind)
++{
++	switch (kind) {
++	case EMU_RET:
++		return 0xd65f03c0U;
++	case EMU_BR:
++		return 0xd61f0000U | (instr & 0x3e0U);
++	case EMU_BLR:
++		return 0xd63f0000U | (instr & 0x3e0U);
++	case EMU_PAC:
++		return 0xd503201fU;
++	default:
++		return 0;
++	}
++}
++
++static bool
++is_plain_form(uint32_t instr)
++{
++	return instr == 0xd503201fU || (instr & 0xfffffc1fU) == 0xd65f0000U || (instr & 0xfffffc1fU) == 0xd61f0000U ||
++	       (instr & 0xfffffc1fU) == 0xd63f0000U;
++}
++
++/*
++ * JavaScript's compiler writes arm64e's branches and returns into its code, where a trap for each would come millions of times: the
++ * instruction is replaced through the physical aperture, once, in memory mapped for a JIT only. Holding the map's read lock and the
++ * backing VM object's exclusive lock over a resident, non-busy page keeps the compressor and pageout from reclaiming or moving it
++ * while we rewrite and sync caches; the atomic exchange leaves alone what was written meanwhile.
++ */
++static void
++rewrite_jit(uint64_t pc, uint32_t instr, uint32_t plain)
++{
++	static uint64_t rewritten;
++	vm_map_t map = current_map();
++	vm_map_entry_t entry;
++	vm_map_offset_t vaddr;
++	vm_object_t object;
++	vm_object_offset_t offset;
++	vm_page_t m;
++	ppnum_t page;
++	bool replaced = false;
++	uint64_t count = 0;
++
++	if ((pc & 3) != 0) {
++		return;
++	}
++	vaddr = vm_map_trunc_page(pc, vm_map_page_mask(map));
++	vm_map_lock_read(map);
++	if (!vm_map_lookup_entry(map, vaddr, &entry) ||
++	    !entry->used_for_jit || entry->is_sub_map || entry->needs_copy) {
++		vm_map_unlock_read(map);
++		return;
++	}
++	object = VME_OBJECT(entry);
++	if (object == VM_OBJECT_NULL) {
++		vm_map_unlock_read(map);
++		return;
++	}
++	offset = vm_object_trunc_page(VME_OFFSET(entry) + (vaddr - entry->vme_start));
++	vm_object_lock(object);
++	if (!object->internal || object->private || object->phys_contiguous ||
++	    object->shadow != VM_OBJECT_NULL || object->vo_copy != VM_OBJECT_NULL ||
++	    !object->alive || object->terminating) {
++		vm_object_unlock(object);
++		vm_map_unlock_read(map);
++		return;
++	}
++	m = vm_page_lookup(object, offset);
++	if (m != VM_PAGE_NULL && !m->vmp_busy && !m->vmp_cleaning && !m->vmp_fictitious &&
++	    !m->vmp_absent && !m->vmp_unusual && !m->vmp_free_when_done && !m->vmp_reusable) {
++		page = VM_PAGE_GET_PHYS_PAGE(m);
++		if (page != 0 && pmap_valid_page(page) && pmap_find_phys(map->pmap, pc) == page) {
++			uint32_t *kva = (uint32_t *)phystokv(((pmap_paddr_t)page << PAGE_SHIFT) | (pc & PAGE_MASK));
++
++			if (os_atomic_cmpxchg(kva, instr, plain, relaxed)) {
++				count = os_atomic_inc_orig(&rewritten, relaxed);
++				replaced = true;
++#if CONFIG_TRACK_UNMODIFIED_ANON_PAGES
++				if (m->vmp_unmodified_ro) {
++					vm_page_lockspin_queues();
++					m->vmp_unmodified_ro = false;
++					vm_page_unlock_queues();
++					os_atomic_dec(&compressor_ro_uncompressed, relaxed);
++					VM_COMPRESSOR_PAGER_STATE_CLR(object, offset);
++				}
++#endif /* CONFIG_TRACK_UNMODIFIED_ANON_PAGES */
++				m->vmp_dirty = TRUE;
++				__asm__ volatile ("dc cvau, %0\n dsb ish\n ic ivau, %0\n dsb ish\n isb" :: "r"(kva) : "memory");
++			}
++		}
++	}
++	vm_object_unlock(object);
++	vm_map_unlock_read(map);
++	if (replaced && (count == 0 || count == 1000 || count == 100000)) {
++		printf("a64emu: pid %d: %llu instructions of JIT code replaced\n", task_pid(current_task()),
++		    (unsigned long long)count + 1);
++	}
++}
++
++bool
++a64emu(arm_context_t *context)
++{
++	arm_saved_state_t *ss = &context->ss;
++	uint64_t pc;
++	uint32_t instr;
++	unsigned kind = EMU_KINDS;
++
++	if (!PSR64_IS_USER64(get_saved_state_cpsr(ss))) {
++		return false;
++	}
++	pc = get_saved_state_pc(ss);
++	if ((pc & 3) != 0 || copyin_atomic32((user_addr_t)pc, &instr) != 0) {
++		return false;
++	}
++	if (is_plain_form(instr)) {             /* replaced by another thread since it trapped: run what is there now */
++		__asm__ volatile ("ic iallu\n dsb nsh\n isb");
++		return true;
++	}
++	if (!emulate(context, instr, &kind)) {
++		return false;
++	}
++	if (plain_form(instr, kind) != 0) {
++		rewrite_jit(pc, instr, plain_form(instr, kind));
++	}
++	if (kind < EMU_KINDS) {
++		uint64_t n = os_atomic_inc_orig(&emu_count[kind], relaxed);
++
++		if (n < 3 || n == 1000 || n == 1000000) {
++			printf("a64emu: pid %d: %s (%#x) at %#llx, %llu so far\n", task_pid(current_task()), emu_names[kind], instr,
++			    (unsigned long long)pc, (unsigned long long)n + 1);
++		}
++	}
++	return true;
++}
+--- a/osfmk/arm64/copyio.c
++++ b/osfmk/arm64/copyio.c
+@@ -42,9 +42,11 @@
+ extern int _bcopyin(const char *src, char *dst, vm_size_t len);
+ extern int _bcopyinstr(const char *src, char *dst, vm_size_t max, vm_size_t *actual);
+ extern int _bcopyout(const char *src, char *dst, vm_size_t len);
++extern int _copyin_atomic16(const char *src, uint16_t *dst);
+ extern int _copyin_atomic32(const char *src, uint32_t *dst);
+ extern int _copyin_atomic32_wait_if_equals(const char *src, uint32_t dst);
+ extern int _copyin_atomic64(const char *src, uint64_t *dst);
++extern int _copyout_atomic16(uint16_t u16, const char *dst);
+ extern int _copyout_atomic32(uint32_t u32, const char *dst);
+ extern int _copyout_atomic64(uint64_t u64, const char *dst);
+ 
+@@ -244,6 +246,20 @@
+  * These functions support userspace synchronization features
+  */
+ int
++copyin_atomic16(const user_addr_t user_addr, uint16_t *kernel_addr)
++{
++	int result = copy_validate(user_addr, (uintptr_t)kernel_addr, 2,
++	    COPYIO_IN | COPYIO_ATOMIC);
++	if (__improbable(result)) {
++		return result;
++	}
++	user_access_enable(USER_ACCESS_READ);
++	result = _copyin_atomic16((const char *)user_addr, kernel_addr);
++	user_access_disable(USER_ACCESS_READ);
++	return result;
++}
++
++int
+ copyin_atomic32(const user_addr_t user_addr, uint32_t *kernel_addr)
+ {
+ 	int result = copy_validate(user_addr, (uintptr_t)kernel_addr, 4,
+@@ -286,6 +302,20 @@
+ }
+ 
+ int
++copyout_atomic16(uint16_t value, user_addr_t user_addr)
++{
++	int result = copy_validate(user_addr, 0, 2,
++	    COPYIO_OUT | COPYIO_ATOMIC | COPYIO_VALIDATE_USER_ONLY);
++	if (__improbable(result)) {
++		return result;
++	}
++	user_access_enable(USER_ACCESS_WRITE);
++	result = _copyout_atomic16(value, (const char *)user_addr);
++	user_access_disable(USER_ACCESS_WRITE);
++	return result;
++}
++
++int
+ copyout_atomic32(uint32_t value, user_addr_t user_addr)
+ {
+ 	int result = copy_validate(user_addr, 0, 4,
+--- a/osfmk/arm64/machine_routines_asm.s
++++ b/osfmk/arm64/machine_routines_asm.s
+@@ -549,6 +549,23 @@
+ #endif /* CONFIG_DTRACE */
+ 
+ /*
++ * int _copyin_atomic16(const char *src, uint16_t *dst)
++ */
++	.text
++	.align 2
++	.globl EXT(_copyin_atomic16)
++LEXT(_copyin_atomic16)
++	ARM64_STACK_PROLOG
++	PUSH_FRAME
++	COPYIO_RECOVER_RANGE 1f
++	ldrh		w8, [x0]
++1:
++	strh		w8, [x1]
++	mov		x0, #0
++	POP_FRAME
++	ARM64_STACK_EPILOG
++
++/*
+  * int dtrace_nofault_copy32(const char *src, uint32_t *dst)
+  * int _copyin_atomic32(const char *src, uint32_t *dst)
+  */
+@@ -631,6 +648,22 @@
+ 	ARM64_STACK_EPILOG
+ 
+ 
++/*
++ * int _copyout_atomic16(uint16_t value, char *dst)
++ */
++	.text
++	.align 2
++	.globl EXT(_copyout_atomic16)
++LEXT(_copyout_atomic16)
++	ARM64_STACK_PROLOG
++	PUSH_FRAME
++	COPYIO_RECOVER_RANGE 1f
++	strh		w0, [x1]
++1:
++	mov		x0, #0
++	POP_FRAME
++	ARM64_STACK_EPILOG
++
+ /*
+  * int _copyout_atomic32(uint32_t value, char *dst)
+  */
+--- a/osfmk/arm64/sleh.c
++++ b/osfmk/arm64/sleh.c
+@@ -158,6 +158,7 @@
+ extern kern_return_t arm_fast_fault(pmap_t, vm_map_address_t, vm_prot_t, bool, bool);
+ 
+ static void handle_uncategorized(arm_saved_state_t *);
++extern bool a64emu(arm_context_t *context);
+ 
+ static void handle_kernel_breakpoint(arm_saved_state_t *, uint32_t);
+ 
+@@ -827,6 +828,9 @@
+ 			break;
+ 		}
+ #endif /* CONFIG_XNUPOST */
++		if (is_user && a64emu(context)) {      /* arm64e's instructions on a core without them */
++			break;
++		}
+ 		handle_uncategorized(&context->ss);
+ 		break;
+ 
+--- a/osfmk/conf/files.arm64
++++ b/osfmk/conf/files.arm64
+@@ -61,6 +61,7 @@
+ osfmk/arm64/gxf_exceptions.s	optional nos_arm_asm
+ osfmk/arm64/lowmem_vectors.c	standard
+ osfmk/arm64/sleh.c			standard
++osfmk/arm64/a64emu.c		standard
+ osfmk/arm64/start.s	optional nos_arm_asm config_pmap_ppl
+ osfmk/arm64/pinst.s	optional nos_arm_asm
+ osfmk/arm64/cswitch.s	optional nos_arm_asm
+--- a/osfmk/kern/misc_protos.h
++++ b/osfmk/kern/misc_protos.h
+@@ -90,6 +90,10 @@
+  * Move an aligned 32 or 64-bit word from user space to kernel space
+  * using a single read instruction
+  */
++extern int copyin_atomic16(
++	const user_addr_t   user_addr,
++	uint16_t            *kernel_addr);
++
+ extern int copyin_atomic32(
+ 	const user_addr_t   user_addr,
+ 	uint32_t            *kernel_addr);
+@@ -135,6 +139,10 @@
+  * Move a 32 or 64-bit word from kernel space to user space
+  * using a single write instruction
+  */
++extern int copyout_atomic16(
++	uint16_t            u16,
++	user_addr_t         user_addr);
++
+ extern int copyout_atomic32(
+ 	uint32_t            u32,
+ 	user_addr_t         user_addr);
+--- a/osfmk/kern/host.c
++++ b/osfmk/kern/host.c
+@@ -185,6 +185,8 @@
+ 
+ extern int sched_allow_NO_SMT_threads;
+ 
++extern cpu_subtype_t user_cpu_subtype(cpu_subtype_t subtype);
++
+ kern_return_t
+ host_info(host_t host, host_flavor_t flavor, host_info_t info, mach_msg_type_number_t * count)
+ {
+@@ -208,7 +210,7 @@
+ 
+ 		basic_info->memory_size = machine_info.memory_size;
+ 		basic_info->cpu_type = slot_type(master_id);
+-		basic_info->cpu_subtype = slot_subtype(master_id);
++		basic_info->cpu_subtype = user_cpu_subtype(slot_subtype(master_id));
+ 		basic_info->max_cpus = machine_info.max_cpus;
+ #if defined(__x86_64__)
+ 		if (sched_allow_NO_SMT_threads && current_task()->t_flags & TF_NO_SMT) {
+@@ -386,7 +388,7 @@
+ #else
+ 		int master_id               = master_processor->cpu_id;
+ 		user_arch_info->cpu_type    = slot_type(master_id);
+-		user_arch_info->cpu_subtype = slot_subtype(master_id);
++		user_arch_info->cpu_subtype = user_cpu_subtype(slot_subtype(master_id));
+ #endif
+ 
+ 
+--- a/osfmk/kern/processor.c
++++ b/osfmk/kern/processor.c
+@@ -682,6 +682,18 @@
+ 	ticks[CPU_STATE_IDLE] += (uint32_t)(idle_time / hz_tick_interval);
+ }
+ 
++/*
++ * What user space is told of the processor. Its arm64e programs run here without pointer authentication; the system of an arm64e
++ * device filters by this what the device can do (all of Control Center's modules ask for "arm64e"). Boot argument arm64e-user=1.
++ */
++static TUNABLE(bool, arm64e_user, "arm64e-user", false);
++
++cpu_subtype_t
++user_cpu_subtype(cpu_subtype_t subtype)
++{
++	return arm64e_user ? CPU_SUBTYPE_ARM64E : subtype;
++}
++
+ kern_return_t
+ processor_info(
+ 	processor_t     processor,
+@@ -710,7 +722,7 @@
+ 
+ 		basic_info = (processor_basic_info_t) info;
+ 		basic_info->cpu_type = slot_type(cpu_id);
+-		basic_info->cpu_subtype = slot_subtype(cpu_id);
++		basic_info->cpu_subtype = user_cpu_subtype(slot_subtype(cpu_id));
+ 		state = processor->state;
+ 		if (((state == PROCESSOR_OFF_LINE || state == PROCESSOR_PENDING_OFFLINE) && !processor->shutdown_temporary)
+ #if defined(__x86_64__)
+--- a/osfmk/vm/vm_dyld_pager.c
++++ b/osfmk/vm/vm_dyld_pager.c
+@@ -58,8 +58,10 @@
+ 
+ #include <sys/kdebug_triage.h>
+ #include <mach-o/fixup-chains.h>
++#if defined(__arm64__)
++#include <ptrauth.h>            /* ptrauth_key: arm64e's fixups are applied without pointer authentication too, unsigned */
++#endif
+ #if defined(HAS_APPLE_PAC)
+-#include <ptrauth.h>
+ #include <arm/misc_protos.h>
+ #endif /* defined(HAS_APPLE_PAC) */
+ 
+@@ -434,7 +436,7 @@
+ 	return KERN_SUCCESS;
+ }
+ 
+-#if defined(HAS_APPLE_PAC)
++#if defined(__arm64__)
+ /*
+  * Sign a pointer needed for fixups.
+  */
+@@ -448,6 +450,11 @@
+ 	dyld_pager_t     pager,
+ 	uint64_t         *signedAddr)
+ {
++#if !defined(HAS_APPLE_PAC)
++#pragma unused(loc, addrDiv, diversity, key, pager)
++	*signedAddr = unsignedAddr;
++	return KERN_SUCCESS;
++#else
+ 	// don't sign NULL
+ 	if (unsignedAddr == 0) {
+ 		*signedAddr = 0;
+@@ -475,6 +482,7 @@
+ 		return KERN_FAILURE;
+ 	}
+ 	return KERN_SUCCESS;
++#endif
+ }
+ 
+ /*
+@@ -648,7 +656,7 @@
+ 	} while (delta != 0);
+ 	return KERN_SUCCESS;
+ }
+-#endif /* defined(HAS_APPLE_PAC) */
++#endif /* defined(__arm64__) */
+ 
+ 
+ /*
+@@ -740,7 +748,7 @@
+ 	 * Route to the appropriate fixup routine
+ 	 */
+ 	switch (hdr->mwli_pointer_format) {
+-#if defined(HAS_APPLE_PAC)
++#if defined(__arm64__)
+ 	case DYLD_CHAINED_PTR_ARM64E:
+ 		fixupPageAuth64(userVA, contents, end_contents, pager, segInfo, pageIndex, false);
+ 		break;
+@@ -751,7 +759,7 @@
+ 	case DYLD_CHAINED_PTR_ARM64E_SHARED_CACHE:
+ 		fixupCachePageAuth64(userVA, contents, end_contents, pager, segInfo, pageIndex);
+ 		break;
+-#endif /* defined(HAS_APPLE_PAC) */
++#endif /* defined(__arm64__) */
+ 	case DYLD_CHAINED_PTR_64:
+ 		fixupPage64(userVA, contents, end_contents, link_info, segInfo, pageIndex, false);
+ 		break;
+--- a/osfmk/vm/vm_fault.c
++++ b/osfmk/vm/vm_fault.c
+@@ -7802,8 +7802,12 @@
+ 
+ #if __arm64__
+ 	/* Boot-argument fixups of signed text land after validation, through the physical aperture, before any mapping. */
+-	if (validated == VMP_CS_ALL_TRUE && tainted == VMP_CS_ALL_FALSE &&
+-	    cs_text_fixup_page(vnode, mo_offset, (void *)phystokv((pmap_paddr_t)VM_PAGE_GET_PHYS_PAGE(page) << PAGE_SHIFT)) != 0) {
++	uint32_t written = 0;
++	if (validated == VMP_CS_ALL_TRUE && tainted == VMP_CS_ALL_FALSE) {
++		void *content = (void *)phystokv((pmap_paddr_t)VM_PAGE_GET_PHYS_PAGE(page) << PAGE_SHIFT);
++		written = cs_text_fixup_page(vnode, mo_offset, content) + cs_arm64e_page(vnode, mo_offset, content);
++	}
++	if (written != 0) {
+ 		cache_sync_page(VM_PAGE_GET_PHYS_PAGE(page));
+ #if CHECK_CS_VALIDATION_BITMAP
+ 		/* The vnode bitmap survives eviction of this physical page. Its
+@@ -8475,7 +8479,14 @@
+ 		goto done;
+ 	}
+ 
+ 
++#if __arm64__
++	/* Pages rewritten in place by cs_arm64e_page()/cs_text_fixup_page() no longer match the on-disk CDHash. */
++	if (cs_page_was_rewritten(vnode, page->vmp_offset + object->paging_offset)) {
++		goto done;
++	}
++#endif
++
+ 	/*
+ 	 * Check the code signature of the page in question.
+ 	 */
+--- a/osfmk/vm/vm_protos.h
++++ b/osfmk/vm/vm_protos.h
+@@ -539,6 +539,8 @@
+     const void *data,
+     vm_size_t size,
+     unsigned *result);
++extern bool cs_page_was_rewritten(struct vnode *vp, memory_object_offset_t page_offset);
++extern uint32_t cs_arm64e_page(struct vnode *vp, memory_object_offset_t page_offset, void *kva);
+ extern uint32_t cs_text_fixup_page(struct vnode *vp, memory_object_offset_t page_offset, void *kva);
+ extern void cs_validate_page(
+ 	struct vnode *vp,

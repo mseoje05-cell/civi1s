@@ -1,0 +1,5 @@
+[[source]]
+name = "sm7325"
+kind = "soc"
+git = "https://github.com/RigoLigoRLC/unixnu-sm7325-common.git"
+commit = "14d3ee4d62783e036b7bc9d6c3bfe88278384d40"

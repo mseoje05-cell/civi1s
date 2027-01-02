@@ -1,0 +1,3 @@
+# UniXNU main keeps these in sm8550-common; the SM7325 and boot-progress patches need their context.
+native-smp-secondary.patch
+sheng-platform-power.patch

@@ -1,0 +1,87 @@
+Mount Mav20 baseband firmware views when /chosen/coachz-baseband is set.
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -7231,6 +7231,7 @@
+ volatile int native_gpu_addon4_status = -1;
+ volatile int native_gpu_addon5_stage = 0;
+ volatile int native_gpu_addon5_status = -1;
++extern int coachz_baseband_enabled(void);
+ static void
+ native_gpu_addon_mount(proc_t p, user_addr_t scratch, user_addr_t offset, const char *source, size_t source_size,
+     const char *point, size_t point_size, const char *visible, const char *own, volatile int *stage, volatile int *status)
+@@ -7661,6 +7662,67 @@
+ 	(void)native_gpu_addon_write(marker, (const uint8_t *)"1\n", 2, 0644, ctx);
+ 	native_ls_store_status = removed;
+ }
++static void
++zijin_baseband_prepare(proc_t p, user_addr_t scratch)
++{
++	static volatile int preboot_stage, preboot_status = -1, preboot_folder_stage, preboot_folder_status = -1;
++	static volatile int standalone_stage, standalone_status = -1, standalone_folder_stage, standalone_folder_status = -1;
++	static const uint8_t apticket_stub[4] = { 0x30, 0x02, 0x05, 0x00 };
++	static const char folder[] = "/private/var/ngpu/baseband/Mav20";
++	static const char preboot_source[] = "/private/var/ngpu/baseband/preboot", preboot_point[] = "/private/preboot";
++	static const char standalone_source[] = "/private/var/ngpu/baseband/standalone", standalone_point[] = "/usr/standalone/firmware";
++	static const char standalone_folder[] = "/usr/standalone/firmware/Baseband/Mav20";
++	char hash[97] = "", entry[192], point[192], own[224], ticket[192];
++	extern void zijin_baseband_publish(void);
++	extern bool IOGetBootManifestHash(char *, size_t *);
++	char value[48];
++	size_t value_size = sizeof(value);
++	int error, ticket_status = -2;
++
++	if (!coachz_baseband_enabled()) {
++		return;
++	}
++	zijin_baseband_publish();
++	error = native_gpu_addon_parents(p, scratch, "/private/var/ngpu/baseband/standalone/Baseband/Mav20/");
++	if (!error) {
++		native_gpu_addon_mount(p, scratch, 0x400, standalone_source, sizeof(standalone_source), standalone_point, sizeof(standalone_point),
++		    "/usr/standalone/firmware/SmartIOFirmwareT7000.bin", standalone_folder, &standalone_stage, &standalone_status);
++		native_gpu_addon_mount(p, scratch, 0x400, folder, sizeof(folder), standalone_folder, sizeof(standalone_folder), standalone_folder,
++		    "/usr/standalone/firmware/Baseband/Mav20/Info.plist", &standalone_folder_stage, &standalone_folder_status);
++	} else {
++		standalone_status = error;
++	}
++	/* SystemOS publishes the verified boot set in IORegistry after the ADT is loaded. */
++	if (IOGetBootManifestHash(value, &value_size) && value_size) {
++		for (unsigned i = 0; i < value_size; i++) {
++			snprintf(hash + 2 * i, 3, "%02X", ((const uint8_t *)value)[i]);
++		}
++	}
++	if (hash[0]) {
++		snprintf(ticket, sizeof(ticket), "%s/%s/System/Library/Caches/apticket.der", preboot_source, hash);
++		ticket_status = native_gpu_addon_parents(p, scratch, ticket);
++		if (!ticket_status) {
++			ticket_status = native_gpu_addon_write(ticket, apticket_stub, sizeof(apticket_stub), 0644, vfs_context_current());
++		}
++		snprintf(entry, sizeof(entry), "%s/%s/usr/local/standalone/firmware/Baseband/Mav20/", preboot_source, hash);
++		error = native_gpu_addon_parents(p, scratch, entry);
++		if (!error) {
++			snprintf(point, sizeof(point), "%s/%s/usr/local/standalone/firmware/Baseband/Mav20", preboot_point, hash);
++			snprintf(own, sizeof(own), "%s/Info.plist", point);
++			native_gpu_addon_mount(p, scratch, 0x400, preboot_source, sizeof(preboot_source), preboot_point, sizeof(preboot_point),
++			    preboot_point, point, &preboot_stage, &preboot_status);
++			native_gpu_addon_mount(p, scratch, 0x400, folder, sizeof(folder), point, strlen(point) + 1, point, own,
++			    &preboot_folder_stage, &preboot_folder_status);
++		} else {
++			preboot_status = error;
++		}
++	} else {
++		preboot_status = ENOENT;
++	}
++	printf("zijin baseband: hash=%s apticket=%d preboot=(%d,%d)/(%d,%d) standalone=(%d,%d)/(%d,%d)\n",
++	    hash[0] ? hash : "(none)", ticket_status, preboot_stage, preboot_status, preboot_folder_stage, preboot_folder_status,
++	    standalone_stage, standalone_status, standalone_folder_stage, standalone_folder_status);
++}
+ static void
+ native_gpu_addon_prepare(proc_t p, user_addr_t scratch)
+ {
+@@ -7715,6 +7777,7 @@
+ 	    "/System/Library/PrivateFrameworks/AggregateDictionary.framework/Support/aggregated", &native_gpu_addon5_stage,
+ 	    &native_gpu_addon5_status);
+ 	printf("startup helper: the view: stage %d status %d\n", native_gpu_addon5_stage, native_gpu_addon5_status);
++	zijin_baseband_prepare(p, scratch);
+ 	native_cryptex_os_view(p, scratch);
+ 	native_gestalt_cache_drop(p, scratch);
+ 	native_ls_store_drop(p, scratch);
